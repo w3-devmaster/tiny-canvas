@@ -8,10 +8,14 @@
  *
  * Zooming is a CSS transform on the element holding the layers. Pointer positions are measured
  * against that element, so drawing neither knows nor pays for it.
+ *
+ * Magnified outlines would look soft, so once the view rests the visible part is drawn again from
+ * the vector original at screen resolution on `lens`, which then stands in for the outline layer.
  */
 import { applyGrain, brushLook, drawSamples, radiusFor } from "./brushes";
-import { createLayer, freeCanvas, loadBlob, loadLineArt, toPng, type Ctx } from "./canvas";
+import { createLayer, darknessToInk, freeCanvas, loadBlob, loadImage, loadLineArt, toPng, type Ctx } from "./canvas";
 import { parseHex, type RGB } from "./color";
+import { findAreas } from "./areas";
 import { floodFill } from "./fill";
 import { alignToTiles, diffTiles, History, unpack, type Transaction } from "./history";
 import { clientToArtboard, judgePointerDown, mayBecomePinch, PressureTracker } from "./input";
@@ -19,7 +23,7 @@ import { clip, union, type Rect } from "./rect";
 import { drawSticker, stickerBounds } from "./stickers";
 import { StrokePath } from "./stroke";
 import type { BrushId, CreateDrawingEngine, DrawingEngine, EngineEvents, OpenDocument, ToolSettings } from "./types";
-import { MAX_ZOOM, moveView, viewTransform, WHOLE, type Point, type View } from "./view";
+import { MAX_DETAIL_ZOOM, MAX_ZOOM, moveView, viewTransform, WHOLE, type Point, type View } from "./view";
 
 interface Doc {
   width: number;
@@ -34,6 +38,10 @@ interface Doc {
   backup: Ctx;
   /** Alpha of the outline, the fill boundary. */
   barrier: Uint8Array | null;
+  /** What a fill may cover in a detailed picture; worked out at the first fill. */
+  areas: Int32Array | null;
+  /** The outline as vectors. `detailed`: black on opaque white, on a larger artboard. */
+  art: { image: HTMLImageElement; detailed: boolean } | null;
 }
 
 interface Gesture {
@@ -71,6 +79,10 @@ const NAVIGATION_SLOP_PX = 6;
 /** Letting go this close to the whole paper means the whole paper. */
 const SNAP_ZOOM = 1.08;
 
+const LENS_DELAY_MS = 140;
+/** Keeps the lens within what phones can hold next to the artboard. */
+const LENS_MAX_PIXELS = 4_500_000;
+
 const LAYER_CSS = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;";
 
 function freeDoc(doc: Doc): void {
@@ -83,7 +95,7 @@ function freeDoc(doc: Doc): void {
 
 async function loadDoc({ width, height, lineArt, paint }: OpenDocument): Promise<Doc> {
   const [art, image] = await Promise.all([
-    lineArt ? loadLineArt(lineArt.svg, width, height) : null,
+    !lineArt ? null : "src" in lineArt ? loadImage(lineArt.src) : loadLineArt(lineArt.svg, width, height),
     paint ? loadBlob(paint) : null,
   ]);
   const doc: Doc = {
@@ -96,16 +108,23 @@ async function loadDoc({ width, height, lineArt, paint }: OpenDocument): Promise
     mask: createLayer(width, height),
     backup: createLayer(width, height, true),
     barrier: null,
+    areas: null,
+    art: art && lineArt?.kind === "outline" ? { image: art, detailed: "src" in lineArt } : null,
   };
   doc.paper.fillStyle = "#ffffff";
   doc.paper.fillRect(0, 0, width, height);
-  if (art) (doc.outline ?? doc.paper).drawImage(art, 0, 0, width, height);
+  if (art && !doc.art?.detailed) (doc.outline ?? doc.paper).drawImage(art, 0, 0, width, height);
   if (image) doc.paint.drawImage(image, 0, 0, width, height);
   if (art && doc.outline) {
     // Read from a scratch copy so that the visible layer can stay on the GPU.
     const scratch = createLayer(width, height, true);
     scratch.drawImage(art, 0, 0, width, height);
-    const { data } = scratch.getImageData(0, 0, width, height);
+    const image = scratch.getImageData(0, 0, width, height);
+    const { data } = image;
+    if (doc.art?.detailed) {
+      darknessToInk(data);
+      doc.outline.putImageData(image, 0, 0);
+    }
     doc.barrier = new Uint8Array(width * height);
     for (let i = 0; i < doc.barrier.length; i++) doc.barrier[i] = data[i * 4 + 3];
     freeCanvas(scratch.canvas);
@@ -136,6 +155,9 @@ class Engine implements DrawingEngine {
   private navigation: Navigation | null = null;
   private navigationFrame = 0;
   private panning = false;
+  private readonly lens = document.createElement("canvas");
+  private lensTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly resized = new ResizeObserver(() => this.refreshLens());
 
   constructor(
     private readonly host: HTMLElement,
@@ -146,7 +168,9 @@ class Engine implements DrawingEngine {
     stack.style.cssText =
       "position:relative;width:100%;height:100%;overflow:hidden;transform-origin:0 0;touch-action:none;user-select:none;" +
       "-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;";
-    host.appendChild(stack);
+    this.lens.style.cssText = LAYER_CSS + "visibility:hidden;";
+    host.append(stack, this.lens);
+    this.resized.observe(host);
 
     const { signal } = this.listeners;
     const options = { signal, passive: false };
@@ -195,6 +219,7 @@ class Engine implements DrawingEngine {
       this.navigation = null;
       this.setView(WHOLE);
       for (const ctx of [doc.paper, doc.paint, doc.live, doc.outline]) if (ctx) this.stack.append(ctx.canvas);
+      this.refreshLens();
     } catch (error) {
       // A newer open() (or destroy) has taken over; its outcome is what matters.
       if (call !== this.openCalls) return;
@@ -219,6 +244,10 @@ class Engine implements DrawingEngine {
     this.listeners.abort();
     cancelAnimationFrame(this.frame);
     cancelAnimationFrame(this.navigationFrame);
+    clearTimeout(this.lensTimer);
+    this.resized.disconnect();
+    this.lens.remove();
+    freeCanvas(this.lens);
     this.gesture = null;
     this.navigation = null;
     if (this.doc) freeDoc(this.doc);
@@ -286,9 +315,10 @@ class Engine implements DrawingEngine {
 
   private fill(doc: Doc, x: number, y: number, color: RGB): void {
     const { width, height, paint, barrier } = doc;
+    if (barrier && doc.art?.detailed) doc.areas ??= findAreas(barrier, width, height);
     const image = paint.getImageData(0, 0, width, height);
     const before = image.data.slice();
-    const area = floodFill({ paint: image.data, width, height, x, y, color, outline: barrier });
+    const area = floodFill({ paint: image.data, width, height, x, y, color, outline: barrier, areas: doc.areas });
     if (!area) {
       this.events.onFillNoop?.();
       return;
@@ -343,7 +373,7 @@ class Engine implements DrawingEngine {
   zoomBy(factor: number): void {
     this.finishStroke();
     this.navigation = null;
-    this.setView(moveView(this.view, this.snap(this.view.scale * factor), { x: 0.5, y: 0.5 }));
+    this.setView(this.moved(this.view, this.snap(this.view.scale * factor), { x: 0.5, y: 0.5 }));
   }
 
   resetView(): void {
@@ -361,13 +391,62 @@ class Engine implements DrawingEngine {
     return scale < SNAP_ZOOM ? 1 : scale;
   }
 
+  private get maxZoom(): number {
+    return this.doc?.art?.detailed ? MAX_DETAIL_ZOOM : MAX_ZOOM;
+  }
+
+  private moved(view: View, scale: number, from: Point, to?: Point): View {
+    return moveView(view, scale, from, to, this.maxZoom);
+  }
+
+  /** Back to the outline layer until the view has come to rest. */
+  private refreshLens(): void {
+    this.lens.style.visibility = "hidden";
+    if (this.doc?.outline) this.doc.outline.canvas.style.visibility = "";
+    clearTimeout(this.lensTimer);
+    if (this.doc?.art) this.lensTimer = setTimeout(this.drawLens, LENS_DELAY_MS);
+  }
+
+  private readonly drawLens = (): void => {
+    const { doc, lens, view } = this;
+    if (!doc?.art || !doc.outline) return;
+    if (this.gesture || this.navigation) {
+      this.lensTimer = setTimeout(this.drawLens, LENS_DELAY_MS);
+      return;
+    }
+    const { clientWidth, clientHeight } = this.host;
+    if (!clientWidth || !clientHeight) return;
+    const density = Math.min(window.devicePixelRatio || 1, Math.sqrt(LENS_MAX_PIXELS / (clientWidth * clientHeight)));
+    const width = Math.round(clientWidth * density);
+    const height = Math.round(clientHeight * density);
+    // The layer itself is sharp enough; only fine lines also suffer from being scaled down.
+    if (!doc.art.detailed && width * view.scale <= doc.width) return;
+    lens.width = width;
+    lens.height = height;
+    const ctx = lens.getContext("2d", { willReadFrequently: doc.art.detailed });
+    if (!ctx) return;
+    ctx.setTransform(
+      (width * view.scale) / doc.width, 0, 0, (height * view.scale) / doc.height,
+      -view.x * view.scale * width, -view.y * view.scale * height,
+    );
+    ctx.drawImage(doc.art.image, 0, 0, doc.width, doc.height);
+    if (doc.art.detailed) {
+      const image = ctx.getImageData(0, 0, width, height);
+      darknessToInk(image.data);
+      ctx.putImageData(image, 0, 0);
+    }
+    lens.style.visibility = "";
+    doc.outline.canvas.style.visibility = "hidden";
+  };
+
   private setView(view: View): void {
     const old = this.view;
     this.view = view;
+    if (view.scale !== old.scale || view.x !== old.x || view.y !== old.y) this.refreshLens();
     this.stack.style.transform = viewTransform(view);
     const zoomed = view.scale > 1;
-    const canZoomIn = view.scale < MAX_ZOOM;
-    if (zoomed !== old.scale > 1 || canZoomIn !== old.scale < MAX_ZOOM) this.events.onViewChange?.({ zoomed, canZoomIn });
+    const canZoomIn = view.scale < this.maxZoom;
+    if (zoomed !== old.scale > 1 || canZoomIn !== old.scale < this.maxZoom) this.events.onViewChange?.({ zoomed, canZoomIn });
   }
 
   /** Viewport px to fractions of the frame, which itself never moves. */
@@ -384,10 +463,10 @@ class Engine implements DrawingEngine {
     if (event.ctrlKey || event.metaKey) {
       // Also how browsers report a trackpad pinch.
       const step = Math.max(-50, Math.min(50, event.deltaY * unit));
-      this.setView(moveView(this.view, this.view.scale * Math.exp(-step * 0.01), this.inFrame(at)));
+      this.setView(this.moved(this.view, this.view.scale * Math.exp(-step * 0.01), this.inFrame(at)));
     } else {
       const to = { x: at.x - event.deltaX * unit, y: at.y - event.deltaY * unit };
-      this.setView(moveView(this.view, this.view.scale, this.inFrame(at), this.inFrame(to)));
+      this.setView(this.moved(this.view, this.view.scale, this.inFrame(at), this.inFrame(to)));
     }
   };
 
@@ -407,7 +486,7 @@ class Engine implements DrawingEngine {
       navigation.moving = true;
     }
     const scale = from.spread > 0 ? (from.view.scale * spread) / from.spread : from.view.scale;
-    this.setView(moveView(from.view, scale, this.inFrame(from.centre), this.inFrame(centre)));
+    this.setView(this.moved(from.view, scale, this.inFrame(from.centre), this.inFrame(centre)));
   }
 
   private endNavigation(id: number): void {

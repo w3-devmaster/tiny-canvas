@@ -330,6 +330,12 @@ Origin: original shapes drawn in code by the drawing engine (`src/engine`).
 | `cloud` |
 | `smiley` |
 
+## Pictures added through my-art/
+
+Supplied by the site owner, who records the author and licence of each file here before publishing. `pnpm art:add` generates `public/art/mine-*` from them.
+
+None yet.
+
 ## App icons
 
 Origin: original SVG drawing of a smiling crayon in `scripts/generate-icons.mjs`, which generates these files.
@@ -358,3 +364,11 @@ Origin: `public/og.png`, composed by `scripts/generate-og.mjs` from this project
 Interface text uses Mali (Cadson Demak), SIL Open Font License 1.1, bundled from `@fontsource/mali`.
 
 The layered sources of the colouring pages are in `scripts/art`; `pnpm art` regenerates `src/content/{animals,dinosaurs,vehicles,nature,space}.ts` and `src/content/pack`.
+
+## Detailed pages for grown-ups
+
+Generated with Canva AI (Magic Media) from prompts written for this project, in the site owner's Canva account, enlarged there, then traced to vectors by `pnpm art:adopt <folder>` (`scripts/art/trace.mjs`). Used under Canva's AI Product Terms, which ask that viewers are told that the pictures are AI-generated.
+
+- `wildlife-lion`
+- `waterfalls-jungle`
+- `ocean-turtle`

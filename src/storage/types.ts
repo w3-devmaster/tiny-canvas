@@ -95,5 +95,9 @@ export interface Preferences {
   currentProjectId?: string;
   /** Ask whether to keep a painted picture when leaving it. If false it is always kept. */
   askToKeep: boolean;
+  /** Shows the detailed pages and the full colour picker. */
+  adult: boolean;
+  /** Mixed in the colour picker, newest first. */
+  recentColors: readonly string[];
 }
 /** "@/storage" also exports DEFAULT_PREFERENCES, loadPreferences(), savePreferences(patch: Partial<Preferences>): void */

@@ -10,6 +10,16 @@ export function createLayer(width: number, height: number, cpu = false): Ctx {
   return ctx;
 }
 
+/** Black on white becomes the app's line colour on transparent. */
+export function darknessToInk(data: Uint8ClampedArray): void {
+  for (let i = 0; i < data.length; i += 4) {
+    data[i + 3] = 255 - data[i + 1];
+    data[i] = 0x2b;
+    data[i + 1] = 0x2b;
+    data[i + 2] = 0x33;
+  }
+}
+
 /** iPadOS keeps canvas memory until garbage collection unless the size is zeroed. */
 export function freeCanvas(canvas: HTMLCanvasElement): void {
   canvas.width = 0;

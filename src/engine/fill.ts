@@ -6,6 +6,7 @@
  *
  * What stops the flood:
  *  - line art: pixels whose outline alpha is >= BARRIER_ALPHA, whatever is painted there;
+ *  - in detailed pictures: the border of the area (see areas.ts), also where the lines leave a gap;
  *  - user artwork: pixels whose visible colour (paint over white paper) differs from the tapped one.
  *
  * What hides seams afterwards:
@@ -39,11 +40,13 @@ export interface FillInput {
   color: RGB;
   /** Alpha channel of the rasterised outline, one byte per pixel. */
   outline?: Uint8Array | null;
+  /** Area number per pixel, from findAreas; the fill stays inside the tapped one. */
+  areas?: Int32Array | null;
 }
 
 /** Returns the changed rectangle, or null (paint untouched) when there is nothing to fill. */
 export function floodFill(input: FillInput): Rect | null {
-  const { paint, width, height, color, outline } = input;
+  const { paint, width, height, color, outline, areas } = input;
   const seed = findSeed(input);
   if (seed < 0) return null;
 
@@ -74,7 +77,7 @@ export function floodFill(input: FillInput): Rect | null {
 
   const mask = new Uint8Array(width * height);
   const open = (i: number) =>
-    mask[i] === 0 && (!outline || outline[i] < BARRIER_ALPHA) && matches(i);
+    mask[i] === 0 && (!outline || outline[i] < BARRIER_ALPHA) && (!areas || areas[i] === areas[seed]) && matches(i);
 
   // 1. Flood.
   const stack: number[] = [seed];

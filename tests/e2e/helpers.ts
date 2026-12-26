@@ -115,6 +115,18 @@ export async function openTemplate(page: Page, id: string) {
   await page.getByTestId(`template-${id}`).click();
   await left(page, before);
 }
+export async function openAdult(page: Page, id: string) {
+  await page.getByTestId("mode-coloring").click();
+  const toggle = page.getByTestId("picker-adult");
+  if ((await toggle.getAttribute("aria-checked")) === "false") await toggle.click();
+  // A short list has no categories.
+  await expect(page.getByTestId("coloring-picker").locator(".card").first()).toBeVisible();
+  const category = page.getByTestId(`category-${id.split("-")[0]}`);
+  if (await category.count()) await category.click();
+  const before = await projectId(page);
+  await page.getByTestId(`template-${id}`).click();
+  await left(page, before);
+}
 /** Waits until another picture is open, answering "keep it" if asked. */
 export async function left(page: Page, before: string | null) {
   const keep = page.getByTestId("keep-keep");

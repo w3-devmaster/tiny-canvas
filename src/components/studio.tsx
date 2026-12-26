@@ -1,25 +1,28 @@
 "use client";
 import {
-  CircleHelp, Download, FilePlus2, Hand, Images, Languages, Maximize, Menu, Minimize, Redo2, RefreshCw, Shrink, Smartphone, Trash2, Undo2, WifiOff, ZoomIn, ZoomOut,
+  CircleHelp, Download, FilePlus2, Hand, Images, Languages, Maximize, Menu, Minimize, Redo2, RefreshCw, Shrink, Smartphone, Sparkles, Trash2, Undo2, WifiOff, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { APP } from "@/config/app";
+import { ADULT_PALETTE } from "@/config/hsv";
 import { PALETTE, SIZE_MAX, SIZE_MIN, SIZE_PRESETS } from "@/config/palette";
 import { STICKER_IDS, type ProjectMode, type ToolId, type ToolSettings } from "@/engine/types";
 import { STRINGS, type Strings } from "@/i18n/strings";
 import { usePwa } from "@/pwa";
+import { getAdultTemplate } from "@/content";
 import { loadPreferences, savePreferences } from "@/storage";
 import type { Language } from "@/storage/types";
+import { ColorMixer } from "./color-mixer";
 import { ExportDialog } from "./export-dialog";
 import { Gallery } from "./gallery";
 import { KeepDialog } from "./keep-dialog";
 import { Confirm, Modal } from "./modal";
-import { ColoringPicker, PaperPicker, TracePicker } from "./pickers";
+import { ColoringPicker, PaperPicker, Switch, TracePicker } from "./pickers";
 import { StudioController, type NewDocument } from "./studio-controller";
 import { StickerIcon, ToolIcon } from "./tool-icons";
 
 const TOOLS: readonly ToolId[] = ["pencil", "marker", "crayon", "brush", "fill", "eraser", "sticker"];
-type Dialog = "menu" | "gallery" | "paper" | "coloring" | "trace" | "export" | "clear" | "ios";
+type Dialog = "menu" | "gallery" | "paper" | "coloring" | "trace" | "export" | "clear" | "ios" | "mixer";
 
 function blankPage(t: Strings, language: Language, orientation: NewDocument["orientation"] = "landscape"): NewDocument {
   const day = new Intl.DateTimeFormat(language === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short" }).format(Date.now());
@@ -34,6 +37,8 @@ export default function Studio() {
   const [settings, setSettings] = useState<ToolSettings>({ tool: initial.tool, color: initial.color, size: initial.size, sticker: initial.sticker });
   const [dialog, setDialog] = useState<Dialog>();
   const [askToKeep, setAskToKeep] = useState(initial.askToKeep);
+  const [adult, setAdult] = useState(initial.adult);
+  const [recentColors, setRecentColors] = useState(initial.recentColors);
   const [focusMode, setFocusMode] = useState(false);
   const [updateBlocked, setUpdateBlocked] = useState(false);
   const pwa = usePwa();
@@ -88,6 +93,18 @@ export default function Studio() {
     savePreferences({ askToKeep: ask });
   };
 
+  const changeAdult = (on: boolean) => {
+    setAdult(on);
+    savePreferences({ adult: on });
+  };
+  const mixed = (color: string) => {
+    const recent = [color, ...recentColors.filter((c) => c !== color)].slice(0, 16);
+    setRecentColors(recent);
+    savePreferences({ recentColors: recent });
+    pickColor(color);
+    close();
+  };
+
   const toggleFocus = () => {
     if (focusMode) {
       setFocusMode(false);
@@ -106,7 +123,7 @@ export default function Studio() {
   };
   const openTemplate = (templateMode: ProjectMode) => ({ id, name }: { id: string; name: string }) => {
     close();
-    void controller.create({ name, mode: templateMode, templateId: id, orientation: "landscape" });
+    void controller.create({ name, mode: templateMode, templateId: id, orientation: getAdultTemplate(id)?.orientation ?? "landscape" });
   };
   const update = () => {
     setUpdateBlocked(false);
@@ -233,10 +250,17 @@ export default function Studio() {
             onChange={(e) => pick({ size: Number(e.target.value) })} />
         </div>
         <div className="palette" role="group" aria-label={t.colors}>
-          <label className="swatch custom" title={t.customColor}>
-            <input type="color" value={settings.color} aria-label={t.customColor} data-testid="custom-color" onChange={(e) => pickColor(e.target.value)} />
-          </label>
-          {PALETTE.map((color, i) => (
+          {adult ? (
+            <button type="button" className="swatch custom" aria-label={t.mixTitle} title={t.mixTitle} data-testid="open-mixer" onClick={() => setDialog("mixer")} />
+          ) : (
+            <label className="swatch custom" title={t.customColor}>
+              <input type="color" value={settings.color} aria-label={t.customColor} data-testid="custom-color" onChange={(e) => pickColor(e.target.value)} />
+            </label>
+          )}
+          {adult ? [...new Set([...recentColors, ...ADULT_PALETTE])].map((color) => (
+            <button key={color} type="button" className="swatch" aria-label={color} title={color} aria-pressed={settings.color === color}
+              data-testid={`color-${color.slice(1)}`} onClick={() => pickColor(color)}><i style={{ background: color }} /></button>
+          )) : PALETTE.map((color, i) => (
             <button key={color} type="button" className="swatch" aria-label={t.colorNames[i]} title={t.colorNames[i]} aria-pressed={settings.color === color}
               data-testid={`color-${color.slice(1)}`} onClick={() => pickColor(color)}><i style={{ background: color }} /></button>
           ))}
@@ -254,9 +278,8 @@ export default function Studio() {
             <button type="button" className="row" data-testid="language" onClick={() => setLanguage(language === "th" ? "en" : "th")}>
               <Languages aria-hidden />{t.language}<b className="ml-auto" lang={language === "th" ? "en" : "th"}>{language === "th" ? "English" : "ไทย"}</b>
             </button>
-            <button type="button" className="row" role="switch" aria-checked={askToKeep} data-testid="ask-to-keep" onClick={() => changeAskToKeep(!askToKeep)}>
-              <CircleHelp aria-hidden />{t.askToKeep}<b className="ml-auto" aria-hidden>{askToKeep ? t.on : t.off}</b>
-            </button>
+            <Switch className="row" on={adult} label={t.adultMode} testId="adult-mode" icon={<Sparkles aria-hidden />} onChange={(on) => { changeAdult(on); if (on) setDialog("coloring"); }} />
+            <Switch className="row" on={askToKeep} label={t.askToKeep} testId="ask-to-keep" icon={<CircleHelp aria-hidden />} onChange={changeAskToKeep} />
             {pwa.canInstall && <button type="button" className="row" onClick={() => void pwa.promptInstall()}><Smartphone aria-hidden />{t.install}</button>}
             {pwa.showIosHint && <button type="button" className="row" onClick={() => setDialog("ios")}><Smartphone aria-hidden />{t.iosTitle}</button>}
           </div>
@@ -271,13 +294,14 @@ export default function Studio() {
           onRemove={(id) => controller.remove(id, blankPage(t, language))} />
       )}
       {dialog === "paper" && <PaperPicker t={t} onClose={close} onPick={(o) => { close(); void controller.create(blankPage(t, language, o)); }} />}
-      {dialog === "coloring" && <ColoringPicker t={t} language={language} currentId={project?.templateId} onClose={close} onPick={openTemplate("coloring")} />}
+      {dialog === "coloring" && <ColoringPicker adult={adult} onAdult={changeAdult} t={t} language={language} currentId={project?.templateId} onClose={close} onPick={openTemplate("coloring")} />}
       {dialog === "trace" && <TracePicker t={t} language={language} currentId={project?.templateId} onClose={close} onPick={openTemplate("trace")} />}
       {dialog === "export" && <ExportDialog t={t} controller={controller} name={project?.name ?? APP.name} onClose={close} />}
       {dialog === "clear" && (
         <Confirm danger title={t.clearTitle} body={t.clearBody} confirm={t.clearConfirm} cancel={t.cancel} closeLabel={t.close} testId="clear-dialog"
           onCancel={close} onConfirm={() => { close(); controller.clear(); }} />
       )}
+      {dialog === "mixer" && <ColorMixer t={t} color={settings.color} recent={recentColors} onClose={close} onPick={mixed} />}
       {dialog === "ios" && (
         <Modal title={t.iosTitle} closeLabel={t.close} onClose={close}>
           <ol className="grid list-decimal gap-3 pl-6 text-lg">{t.iosSteps.map((s) => <li key={s}>{s}</li>)}</ol>

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import sharp from "sharp";
 import {
+  ADULT_CATEGORIES,
+  ADULT_TEMPLATES,
   COLORING_CATEGORIES,
   COLORING_TEMPLATES,
   TRACE_CATEGORIES,
@@ -92,6 +94,56 @@ describe("content catalogue", () => {
     expect(t.svg).not.toMatch(/<\/?(svg|text|script|style|image|use|mask|clipPath|foreignObject)\b/i);
     expect(t.svg).not.toMatch(/\b(href|url\(|on\w+=)/i);
     expect(t.svg).not.toMatch(/NaN|undefined|Infinity/);
+  });
+});
+
+describe("grown-up pages", () => {
+  const file = (id: string) => readFileSync(`public/art/${id}.svg`, "utf8");
+
+  it("are unique, in a known category and listed with exactly their files", () => {
+    expect(ADULT_TEMPLATES.length).toBeGreaterThanOrEqual(3);
+    for (const t of ADULT_TEMPLATES) {
+      expect(ADULT_CATEGORIES, t.id).toContain(t.category);
+      expect(t.id.startsWith(`${t.category}-`), t.id).toBe(true);
+    }
+    expect(new Set([...all, ...ADULT_TEMPLATES].map((t) => t.id)).size).toBe(all.length + ADULT_TEMPLATES.length);
+    expect(readdirSync("public/art").filter((f) => !f.startsWith("mine-")).sort()).toEqual(ADULT_TEMPLATES.flatMap((t) => [`${t.id}.svg`, `${t.id}.webp`]).sort());
+    const manifest = readFileSync("ASSETS.md", "utf8");
+    expect(ADULT_TEMPLATES.filter((t) => !manifest.includes(`\`${t.id}\``))).toEqual([]);
+  });
+
+  it.each(ADULT_TEMPLATES.map((t) => [t.id, t] as const))("%s is safe, black on white and really detailed", async (id, t) => {
+    expect(t.name.th).toMatch(/[\u0E00-\u0E7F]/);
+    expect(t.name.en).toMatch(/[A-Za-z]/);
+    const svg = file(id);
+    expect(svg).not.toMatch(/<\/?(text|script|style|image|mask|filter|foreignObject)\b|\bon\w+=|opacity|NaN|undefined|Infinity/i);
+    expect([...svg.matchAll(/\bhref="([^"]*)"/g)].filter((m) => !m[1].startsWith("#"))).toEqual([]);
+    const paints = [...svg.matchAll(/\b(?:fill|stroke)="([^"]+)"/g)].map((m) => m[1]);
+    expect(paints.filter((p) => !["none", "#000", "#fff"].includes(p))).toEqual([]);
+    expect(svg.length).toBeLessThan(2_200_000);
+    const [w, h] = { landscape: [2400, 1800], portrait: [1800, 2400], square: [2100, 2100] }[t.orientation];
+    expect(svg).toContain(`width="${w}" height="${h}"`);
+    const px = await sharp(Buffer.from(svg), { unlimited: true }).greyscale().raw().toBuffer();
+    const seen = new Uint8Array(w * h);
+    const stack = new Int32Array(w * h);
+    let regions = 0;
+    for (let start = 0; start < w * h; start++) {
+      if (seen[start] || px[start] <= 127) continue;
+      let top = 0;
+      let area = 0;
+      const visit = (q: number) => { if (!seen[q] && px[q] > 127) { seen[q] = 1; stack[top++] = q; } };
+      visit(start);
+      while (top) {
+        const p = stack[--top];
+        area++;
+        if (p % w) visit(p - 1);
+        if (p % w < w - 1) visit(p + 1);
+        if (p >= w) visit(p - w);
+        if (p < w * (h - 1)) visit(p + w);
+      }
+      if (area >= 200) regions++;
+    }
+    expect(regions).toBeGreaterThanOrEqual(150);
   });
 });
 

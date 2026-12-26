@@ -7,6 +7,8 @@ const PRECACHE = ["__PRECACHE__"];
 const CACHE_PREFIX = "tiny-canvas-";
 const CACHE = CACHE_PREFIX + VERSION;
 const PRECACHED = new Set(PRECACHE);
+/** Detailed pages are too many to precache; each is kept once seen. Outlives versions, hence outside CACHE_PREFIX. */
+const ART_CACHE = "tinycanvas-art";
 
 /** Some hosts redirect; browsers refuse a redirected response for a navigation, so unwrap it. */
 async function fetchForPrecache(url) {
@@ -92,6 +94,20 @@ async function handleAsset(request, pathname) {
   return (await matchAsset(pathname)) ?? fetch(request);
 }
 
+/** Cache first: the "?v=" in the address changes whenever the pictures do. */
+async function handleArt(request, pathname) {
+  const cache = await caches.open(ART_CACHE).catch(() => undefined);
+  const cached = await cache?.match(request, { ignoreVary: true });
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (cache && response.ok) {
+    const copy = response.clone();
+    // Best effort: a full disk must not keep the picture from opening.
+    await cache.delete(pathname, { ignoreSearch: true }).then(() => cache.put(request, copy)).catch(() => {});
+  }
+  return response;
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET" || request.headers.has("range")) return;
@@ -100,6 +116,10 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(handleNavigation(request, url.pathname));
+    return;
+  }
+  if (url.pathname.startsWith(`${BASE}/art/`)) {
+    event.respondWith(handleArt(request, url.pathname));
     return;
   }
   // Query strings are ignored only for files: "/?_rsc=..." is not the HTML page.

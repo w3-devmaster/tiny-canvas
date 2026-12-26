@@ -5,6 +5,9 @@ const STORAGE_KEY = "tiny-canvas:preferences";
 const TOOL_IDS: readonly ToolId[] = ["pencil", "marker", "crayon", "brush", "eraser", "fill", "sticker"];
 const MIN_SIZE = 4;
 const MAX_SIZE = 120;
+export const MAX_RECENT_COLORS = 16;
+
+const isColor = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 
 export const DEFAULT_PREFERENCES: Preferences = {
   language: "th",
@@ -13,6 +16,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   size: 24,
   sticker: "heart",
   askToKeep: true,
+  adult: false,
+  recentColors: [],
 };
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -25,11 +30,13 @@ function validate(raw: unknown): Preferences {
   const result: Preferences = {
     language: oneOf(input.language, ["th", "en"], DEFAULT_PREFERENCES.language),
     tool: oneOf(input.tool, TOOL_IDS, DEFAULT_PREFERENCES.tool),
-    color: typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_PREFERENCES.color,
+    color: isColor(color) ? color : DEFAULT_PREFERENCES.color,
     size:
       typeof size === "number" && size >= MIN_SIZE && size <= MAX_SIZE ? size : DEFAULT_PREFERENCES.size,
     sticker: oneOf(input.sticker, STICKER_IDS, DEFAULT_PREFERENCES.sticker),
     askToKeep: typeof input.askToKeep === "boolean" ? input.askToKeep : DEFAULT_PREFERENCES.askToKeep,
+    adult: input.adult === true,
+    recentColors: Array.isArray(input.recentColors) ? input.recentColors.filter(isColor).slice(0, MAX_RECENT_COLORS) : [],
   };
   if (typeof currentProjectId === "string" && currentProjectId.length > 0 && currentProjectId.length <= 100) {
     result.currentProjectId = currentProjectId;

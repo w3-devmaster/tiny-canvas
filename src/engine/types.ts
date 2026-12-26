@@ -15,6 +15,9 @@ export const ARTBOARD_SIZES: Record<Orientation, { width: number; height: number
   square: { width: 1400, height: 1400 },
 };
 
+/** Detailed pages are drawn on a larger artboard: same shapes, 1.5 times the pixels each way. */
+export const DETAIL_SCALE = 1.5;
+
 export interface ToolSettings {
   tool: ToolId;
   /** #rrggbb */
@@ -29,10 +32,10 @@ export interface ToolSettings {
  * "outline": thick closed line art, used as fill boundary, drawn ABOVE paint.
  * "guide": light dotted trace guide, never a fill boundary, drawn above paper and BELOW paint.
  */
-export interface LineArt {
-  kind: "outline" | "guide";
-  svg: string;
-}
+export type LineArt =
+  | { kind: "outline" | "guide"; svg: string }
+  /** An SVG file in black on opaque white, sized like the artboard. Its darkness becomes the outline. */
+  | { kind: "outline"; src: string };
 
 export interface OpenDocument {
   width: number;

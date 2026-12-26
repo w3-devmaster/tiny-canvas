@@ -49,6 +49,22 @@ pnpm deploy:pages
 
 ข้อความและที่อยู่เว็บอยู่ใน `src/config/app.ts` (`url`, `share`) รูปปก `public/og.png` สร้างใหม่ด้วย `node scripts/generate-og.mjs` ถ้าย้ายโดเมนต้องแก้ `url` ด้วย หลัง deploy ให้กด Scrape Again ที่ https://developers.facebook.com/tools/debug/ เพื่อล้างแคชของ Facebook
 
+## โหมดผู้ใหญ่
+
+เปิดที่ เมนู → "โหมดผู้ใหญ่" หรือสวิตช์ในหน้าเลือกภาพ มีภาพลายเส้นละเอียดที่สร้างด้วย AI (ที่มาอยู่ใน ASSETS.md) ตัวผสมสีที่เลือกได้ทุกเฉด และซูมได้ถึง 8 เท่าโดยเส้นยังคม
+
+เพิ่มภาพในชุดนี้: ใส่ชื่อใน `scripts/art/adult.json` และ ASSETS.md แล้วรัน `pnpm art:adopt <โฟลเดอร์>` โดยในโฟลเดอร์มี `<id>.jpg` หรือ `<id>.png` เป็นลายเส้นดำบนพื้นขาว ภาพจะถูกแปลงเป็นเวกเตอร์ให้ เมื่อมีเกิน 12 ภาพ หน้าเลือกภาพจะแยกหมวดเอง
+
+## เพิ่มภาพของคุณเอง
+
+วางไฟล์ `.svg` (เส้นดำบนพื้นขาว) ใน `my-art/` แล้วรัน
+
+```bash
+pnpm art:add
+```
+
+คำสั่งนี้ตรวจเส้น สร้างภาพตัวอย่าง และเพิ่มเข้าหมวด "ภาพเพิ่มเติม" จากนั้น build หรือ deploy ตามปกติ รายละเอียดอยู่ใน [my-art/README.md](my-art/README.md)
+
 ## โครงสร้าง
 
 | ที่อยู่ | หน้าที่ |
@@ -59,6 +75,7 @@ pnpm deploy:pages
 | `src/storage` | IndexedDB, autosave, ค่าที่ตั้งไว้ |
 | `src/pwa`, `scripts/build-sw.mjs` | service worker, การติดตั้ง, การอัปเดต |
 | `src/components` | หน้าจอ และ `studio-controller.ts` ซึ่งดูแลการสลับผลงาน |
+| `my-art` | ภาพ SVG ที่วางเพิ่มเอง (`pnpm art:add`) |
 | `scripts/art` | ต้นฉบับภาพระบายสี (`pnpm art` เพื่อสร้างใหม่, `node scripts/art/pack.mjs check <หมวด> <โฟลเดอร์>` เพื่อตรวจภาพ) |
 
 การตัดสินใจหลัก

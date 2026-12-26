@@ -11,13 +11,15 @@ const base = process.env.BASE_PATH ?? "";
 const templateFile = fileURLToPath(new URL("./sw.template.js", import.meta.url));
 
 /**
- * Not needed offline: the worker itself, the link preview picture, source maps, dotfiles, error pages, and RSC payloads
+ * Not needed offline: the worker itself, the link preview picture, the detailed pages, source maps, dotfiles, error pages, and RSC payloads
  * (.txt), which are only requested by client-side navigation between routes; this app has one route.
  */
 function isExcluded(file) {
   return (
     file === "sw.js" ||
     file === "og.png" ||
+    file.startsWith("art/") || // cached one by one when opened
+   
     /\.(map|txt)$/.test(file) ||
     /(^|\/)\./.test(file) ||
     /^(404|_not-found)(\.html$|\/)/.test(file)

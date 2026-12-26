@@ -1,5 +1,5 @@
 import type { Language } from "@/storage/types";
-import type { ColoringCategory, TraceCategory } from "@/content/types";
+import type { AdultCategory, ColoringCategory, TraceCategory } from "@/content/types";
 import type { Orientation, StickerId, ToolId } from "@/engine/types";
 
 export interface Strings {
@@ -10,6 +10,9 @@ export interface Strings {
   tool: Record<ToolId, string>;
   sticker: Record<StickerId, string>;
   category: Record<ColoringCategory, string>;
+  adultCategory: Record<AdultCategory, string>;
+  morePictures: string; adultMode: string; adultHint: string; needsNetwork: string;
+  mixTitle: string; hue: string; saturation: string; lightness: string; hexCode: string; shades: string; recentColors: string; useColor: string;
   traceCategory: Record<TraceCategory, string>;
   orientation: Record<Orientation, string>;
   chooseShape: string; choosePicture: string; chooseTrace: string;
@@ -24,7 +27,7 @@ export interface Strings {
   saveErrorQuota: string; saveErrorOther: string; openFailed: string; actionFailed: string;
   unsavedTitle: string; unsavedBody: string; unsavedLeave: string; unsavedStay: string;
   keepTitle: string; keepBodyNew: string; keepBodyChanged: string; keepRemember: string; keepKeep: string; keepDiscard: string; keepStay: string;
-  askToKeep: string; on: string; off: string;
+  askToKeep: string;
   saved: string; saving: string; notSaved: string; offlineReady: string;
   install: string; iosTitle: string; iosSteps: readonly string[];
   updateReady: string; updateNow: string; updateBlocked: string;
@@ -40,6 +43,9 @@ export const STRINGS: Record<Language, Strings> = {
     tool: { pencil: "ดินสอ", marker: "เมจิก", crayon: "สีเทียน", brush: "พู่กัน", fill: "เทสี", eraser: "ยางลบ", sticker: "สติกเกอร์" },
     sticker: { heart: "หัวใจ", star: "ดาว", circle: "วงกลม", flower: "ดอกไม้", cloud: "ก้อนเมฆ", smiley: "หน้ายิ้ม" },
     category: { animals: "สัตว์", sea: "ทะเล", dinosaurs: "ไดโนเสาร์", vehicles: "ยานพาหนะ", nature: "ธรรมชาติ", space: "อวกาศ", food: "ของอร่อย", toys: "ของเล่น", people: "ผู้คน", thailand: "เมืองไทย" },
+    adultCategory: { mandala: "มันดาลา", stars: "ดวงดาว", flowers: "ดอกไม้", wildlife: "สัตว์ป่า", ocean: "ใต้ทะเล", wings: "ปีกและขนนก", scenery: "ทิวทัศน์", buildings: "สถาปัตยกรรม", siam: "เมืองไทย", waterfalls: "น้ำตกและพงไพร" },
+    morePictures: "ภาพเพิ่มเติม", adultMode: "โหมดผู้ใหญ่", adultHint: "ภาพลายเส้นละเอียด สร้างด้วย AI พร้อมเลือกสีได้ทุกเฉด", needsNetwork: "ภาพนี้ต้องใช้อินเทอร์เน็ตในการเปิดครั้งแรก",
+    mixTitle: "ผสมสี", hue: "สี", saturation: "ความสด", lightness: "ความสว่าง", hexCode: "รหัสสี", shades: "ไล่เฉด", recentColors: "สีที่ใช้ล่าสุด", useColor: "ใช้สีนี้",
     traceCategory: { lines: "เส้น", shapes: "รูปร่าง", numbers: "ตัวเลข", thai: "ก ไก่", english: "A B C" },
     orientation: { landscape: "แนวนอน", portrait: "แนวตั้ง", square: "จัตุรัส" },
     chooseShape: "เลือกกระดาษ", choosePicture: "เลือกรูประบายสี", chooseTrace: "เลือกเส้นที่จะลาก",
@@ -55,7 +61,7 @@ export const STRINGS: Record<Language, Strings> = {
     unsavedTitle: "รูปนี้ยังไม่ถูกเก็บ", unsavedBody: "ถ้าไปต่อ รูปที่วาดอยู่จะหายไป บันทึกรูปภาพก่อนได้นะ", unsavedLeave: "ไปต่อโดยไม่เก็บ", unsavedStay: "อยู่ต่อ",
     keepTitle: "เก็บรูปนี้ไว้ไหม?", keepBodyNew: "ถ้าเก็บ รูปจะอยู่ใน “ผลงานของฉัน” ถ้าไม่เก็บ รูปจะหายไป", keepBodyChanged: "ถ้าไม่เก็บ รูปจะกลับไปเป็นแบบก่อนเปิดมาวาดครั้งนี้",
     keepRemember: "จำไว้ ครั้งหน้าเก็บให้เลย", keepKeep: "เก็บไว้", keepDiscard: "ไม่เก็บ", keepStay: "วาดต่อ",
-    askToKeep: "ถามก่อนออกจากรูป", on: "เปิด", off: "ปิด",
+    askToKeep: "ถามก่อนออกจากรูป",
     saved: "เก็บในเครื่องแล้ว", saving: "กำลังเก็บ…", notSaved: "ยังไม่ได้เก็บ", offlineReady: "ใช้แบบไม่มีเน็ตได้แล้ว",
     install: "ติดตั้งแอป", iosTitle: "เพิ่มไว้ที่หน้าจอโฮม", iosSteps: ["กดปุ่มแชร์ในแถบของ Safari", "เลือก “เพิ่มไปยังหน้าจอโฮม”", "กด “เพิ่ม”"],
     updateReady: "มีเวอร์ชันใหม่", updateNow: "อัปเดต", updateBlocked: "ยังอัปเดตไม่ได้ เพราะรูปนี้ยังไม่ถูกเก็บ",
@@ -69,6 +75,9 @@ export const STRINGS: Record<Language, Strings> = {
     tool: { pencil: "Pencil", marker: "Marker", crayon: "Crayon", brush: "Brush", fill: "Fill", eraser: "Eraser", sticker: "Stickers" },
     sticker: { heart: "Heart", star: "Star", circle: "Circle", flower: "Flower", cloud: "Cloud", smiley: "Smiley" },
     category: { animals: "Animals", sea: "Sea", dinosaurs: "Dinosaurs", vehicles: "Vehicles", nature: "Nature", space: "Space", food: "Food", toys: "Toys", people: "People", thailand: "Thailand" },
+    adultCategory: { mandala: "Mandalas", stars: "Stars", flowers: "Flowers", wildlife: "Wildlife", ocean: "Ocean", wings: "Wings", scenery: "Scenery", buildings: "Architecture", siam: "Thailand", waterfalls: "Waterfalls" },
+    morePictures: "More pictures", adultMode: "Grown-up mode", adultHint: "Detailed AI-generated line art and every shade of color", needsNetwork: "This picture needs the internet the first time it is opened.",
+    mixTitle: "Mix a color", hue: "Hue", saturation: "Saturation", lightness: "Brightness", hexCode: "Color code", shades: "Shades", recentColors: "Recent colors", useColor: "Use this color",
     traceCategory: { lines: "Lines", shapes: "Shapes", numbers: "Numbers", thai: "ก ข ค", english: "A B C" },
     orientation: { landscape: "Wide", portrait: "Tall", square: "Square" },
     chooseShape: "Pick your paper", choosePicture: "Pick a picture to color", chooseTrace: "Pick a line to trace",
@@ -84,7 +93,7 @@ export const STRINGS: Record<Language, Strings> = {
     unsavedTitle: "This picture isn't stored", unsavedBody: "If you go on, the picture you are drawing will be lost. You can save it as a file first.", unsavedLeave: "Go on without it", unsavedStay: "Stay here",
     keepTitle: "Keep this picture?", keepBodyNew: "Keep it and it goes to My Art. Otherwise it will be gone.", keepBodyChanged: "If you don't keep it, the picture goes back to how it was before you opened it this time.",
     keepRemember: "Remember: always keep, don't ask again", keepKeep: "Keep it", keepDiscard: "Don't keep", keepStay: "Keep drawing",
-    askToKeep: "Ask before leaving a picture", on: "On", off: "Off",
+    askToKeep: "Ask before leaving a picture",
     saved: "Stored on this device", saving: "Storing…", notSaved: "Not stored yet", offlineReady: "Ready to use offline",
     install: "Install app", iosTitle: "Add to Home Screen", iosSteps: ["Tap the Share button in Safari", "Choose “Add to Home Screen”", "Tap “Add”"],
     updateReady: "New version available", updateNow: "Update", updateBlocked: "Can't update yet, because this picture isn't stored.",

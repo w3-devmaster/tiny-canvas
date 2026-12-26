@@ -1,12 +1,12 @@
-import { getLineArt } from "@/content";
+import { getAdultTemplate, getLineArt } from "@/content";
 import { createDrawingEngine, type DrawingEngine, type HistoryState, type ToolSettings } from "@/engine";
-import { ARTBOARD_SIZES, type Orientation, type ProjectMode, type ViewState } from "@/engine/types";
+import { ARTBOARD_SIZES, DETAIL_SCALE, type Orientation, type ProjectMode, type ViewState } from "@/engine/types";
 import {
   createAutosaver, createProjectStore, loadPreferences, savePreferences,
 } from "@/storage";
 import type { Autosaver, ProjectMeta, ProjectStore, SaveStatus } from "@/storage/types";
 
-export type Notice = "openFailed" | "actionFailed";
+export type Notice = "openFailed" | "actionFailed" | "needsNetwork";
 
 export type KeepAnswer = "keep" | "discard" | "stay";
 
@@ -128,7 +128,9 @@ export class StudioController {
   }
 
   #newMeta({ orientation, ...rest }: NewDocument): ProjectMeta {
-    return this.store.createMeta({ ...rest, ...ARTBOARD_SIZES[orientation] });
+    const { width, height } = ARTBOARD_SIZES[orientation];
+    const scale = rest.templateId && getAdultTemplate(rest.templateId) ? DETAIL_SCALE : 1;
+    return this.store.createMeta({ ...rest, width: width * scale, height: height * scale });
   }
 
   /** Swaps the document, then binds a fresh autosaver to that one project. */
@@ -192,7 +194,8 @@ export class StudioController {
       if (discard && project) await this.#discard(project, original).catch(() => this.#set({ notice: "actionFailed" }));
       return true;
     } catch {
-      this.#set({ notice: "openFailed" });
+      // Detailed pages are fetched the first time they are opened.
+      this.#set({ notice: navigator.onLine ? "openFailed" : "needsNetwork" });
       return false;
     } finally {
       this.#set({ busy: false });
