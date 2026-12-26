@@ -14,6 +14,7 @@ export interface Strings {
   orientation: Record<Orientation, string>;
   chooseShape: string; choosePicture: string; chooseTrace: string;
   clearTitle: string; clearBody: string; clearConfirm: string;
+  zoom: string; zoomWhole: string; zoomIn: string; zoomOut: string; movePaper: string;
   fullscreen: string; exitFullscreen: string; language: string;
   rename: string; renameTitle: string; nameLabel: string; ok: string; duplicate: string; copyName: (n: string) => string;
   remove: string; removeTitle: (n: string) => string; removeBody: string; removeConfirm: string;
@@ -43,6 +44,7 @@ export const STRINGS: Record<Language, Strings> = {
     orientation: { landscape: "แนวนอน", portrait: "แนวตั้ง", square: "จัตุรัส" },
     chooseShape: "เลือกกระดาษ", choosePicture: "เลือกรูประบายสี", chooseTrace: "เลือกเส้นที่จะลาก",
     clearTitle: "ล้างกระดาษไหม?", clearBody: "สีที่วาดไว้จะหายไป ถ้าเปลี่ยนใจ กดย้อนกลับได้", clearConfirm: "ล้างเลย",
+    zoom: "ขยายภาพ", zoomWhole: "ดูทั้งภาพ", zoomIn: "ขยายอีก", zoomOut: "ย่อลง", movePaper: "เลื่อนภาพ",
     fullscreen: "เต็มจอ", exitFullscreen: "ออกจากเต็มจอ", language: "ภาษา",
     rename: "เปลี่ยนชื่อ", renameTitle: "ตั้งชื่อผลงาน", nameLabel: "ชื่อผลงาน", ok: "ตกลง", duplicate: "ทำสำเนา", copyName: (n) => `${n} (สำเนา)`,
     remove: "ลบ", removeTitle: (n) => `ลบ “${n}” ไหม?`, removeBody: "ลบแล้วเอากลับมาไม่ได้", removeConfirm: "ลบเลย",
@@ -71,6 +73,7 @@ export const STRINGS: Record<Language, Strings> = {
     orientation: { landscape: "Wide", portrait: "Tall", square: "Square" },
     chooseShape: "Pick your paper", choosePicture: "Pick a picture to color", chooseTrace: "Pick a line to trace",
     clearTitle: "Clear the paper?", clearBody: "Your painting will be wiped away. You can bring it back with Undo.", clearConfirm: "Clear it",
+    zoom: "Zoom in", zoomWhole: "Show whole picture", zoomIn: "Bigger", zoomOut: "Smaller", movePaper: "Move the picture",
     fullscreen: "Full screen", exitFullscreen: "Leave full screen", language: "Language",
     rename: "Rename", renameTitle: "Name your picture", nameLabel: "Picture name", ok: "OK", duplicate: "Duplicate", copyName: (n) => `${n} (copy)`,
     remove: "Delete", removeTitle: (n) => `Delete “${n}”?`, removeBody: "You can't get it back afterwards.", removeConfirm: "Delete it",

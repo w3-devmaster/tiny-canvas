@@ -47,10 +47,17 @@ export interface HistoryState {
   canRedo: boolean;
 }
 
+export interface ViewState {
+  zoomed: boolean;
+  canZoomIn: boolean;
+}
+
 export interface EngineEvents {
   /** After every completed user transaction (stroke/fill/sticker/clear) and after undo/redo. */
   onCommit(): void;
   onHistoryChange(state: HistoryState): void;
+  /** Only when one of the two changes, not on every frame of a pinch. */
+  onViewChange?(state: ViewState): void;
   /** A fill tap that did nothing (outline tapped, or already that colour). */
   onFillNoop?(): void;
 }
@@ -72,6 +79,12 @@ export interface DrawingEngine {
   exportComposite(): Promise<Blob>;
   /** Small composite PNG, longest side = maxSide. Captures synchronously. */
   exportThumbnail(maxSide?: number): Promise<Blob>;
+  /** Zooms around the middle of what is visible. Never affects the drawing or exports. */
+  zoomBy(factor: number): void;
+  /** Shows the whole paper again. */
+  resetView(): void;
+  /** While on, one finger, pen or mouse moves the paper instead of drawing. */
+  setPanning(on: boolean): void;
   destroy(): void;
 }
 

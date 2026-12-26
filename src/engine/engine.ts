@@ -5,17 +5,21 @@
  * Only `paint` is ever edited. A stroke is composed on `live` exactly as it will look, and
  * committing copies `live` onto `paint`. The eraser works on `paint` directly, with a copy kept so
  * that a cancelled erase can be put back.
+ *
+ * Zooming is a CSS transform on the element holding the layers. Pointer positions are measured
+ * against that element, so drawing neither knows nor pays for it.
  */
 import { applyGrain, brushLook, drawSamples, radiusFor } from "./brushes";
 import { createLayer, freeCanvas, loadBlob, loadLineArt, toPng, type Ctx } from "./canvas";
 import { parseHex, type RGB } from "./color";
 import { floodFill } from "./fill";
 import { alignToTiles, diffTiles, History, unpack, type Transaction } from "./history";
-import { clientToArtboard, judgePointerDown, PressureTracker } from "./input";
+import { clientToArtboard, judgePointerDown, mayBecomePinch, PressureTracker } from "./input";
 import { clip, union, type Rect } from "./rect";
 import { drawSticker, stickerBounds } from "./stickers";
 import { StrokePath } from "./stroke";
 import type { BrushId, CreateDrawingEngine, DrawingEngine, EngineEvents, OpenDocument, ToolSettings } from "./types";
+import { MAX_ZOOM, moveView, viewTransform, WHOLE, type Point, type View } from "./view";
 
 interface Doc {
   width: number;
@@ -41,6 +45,31 @@ interface Gesture {
   commit(): void;
   cancel(): void;
 }
+
+/** Fingers moving the paper: two for a pinch, one with the hand tool or once the other has lifted. */
+interface Navigation {
+  /** By pointer id, in viewport px. */
+  points: Map<number, Point>;
+  /** Where the fingers and the view were when the current movement began. */
+  from: { centre: Point; spread: number; view: View };
+  /** False until the fingers clearly move: a resting palm must not nudge the paper. */
+  moving: boolean;
+}
+
+/** Centre and mean distance to it. */
+function measure(points: Map<number, Point>): { centre: Point; spread: number } {
+  const all = [...points.values()];
+  const centre = { x: 0, y: 0 };
+  for (const p of all) {
+    centre.x += p.x / all.length;
+    centre.y += p.y / all.length;
+  }
+  return { centre, spread: all.reduce((sum, p) => sum + Math.hypot(p.x - centre.x, p.y - centre.y) / all.length, 0) };
+}
+
+const NAVIGATION_SLOP_PX = 6;
+/** Letting go this close to the whole paper means the whole paper. */
+const SNAP_ZOOM = 1.08;
 
 const LAYER_CSS = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;";
 
@@ -101,15 +130,21 @@ class Engine implements DrawingEngine {
   private opening = false;
   private destroyed = false;
   private lastPenAt = -Infinity;
+  /** Of the current gesture, in viewport px. */
+  private origin = { x: 0, y: 0, time: 0, moved: 0, lastX: 0, lastY: 0 };
+  private view: View = WHOLE;
+  private navigation: Navigation | null = null;
+  private navigationFrame = 0;
+  private panning = false;
 
   constructor(
-    host: HTMLElement,
+    private readonly host: HTMLElement,
     private readonly events: EngineEvents,
   ) {
     const { stack } = this;
     stack.dataset.testid = "artboard";
     stack.style.cssText =
-      "position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;" +
+      "position:relative;width:100%;height:100%;overflow:hidden;transform-origin:0 0;touch-action:none;user-select:none;" +
       "-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;";
     host.appendChild(stack);
 
@@ -121,10 +156,13 @@ class Engine implements DrawingEngine {
     window.addEventListener("pointermove", this.onMove, options);
     window.addEventListener("pointerup", this.onUp, options);
     window.addEventListener("pointercancel", this.onCancel, options);
+    stack.addEventListener("wheel", this.onWheel, options);
     document.addEventListener(
       "visibilitychange",
       () => {
-        if (document.visibilityState === "hidden") this.finishStroke();
+        if (document.visibilityState !== "hidden") return;
+        this.finishStroke();
+        this.navigation = null;
       },
       options,
     );
@@ -154,6 +192,8 @@ class Engine implements DrawingEngine {
       if (this.doc) freeDoc(this.doc);
       this.doc = doc;
       this.history = new History();
+      this.navigation = null;
+      this.setView(WHOLE);
       for (const ctx of [doc.paper, doc.paint, doc.live, doc.outline]) if (ctx) this.stack.append(ctx.canvas);
     } catch (error) {
       // A newer open() (or destroy) has taken over; its outcome is what matters.
@@ -178,7 +218,9 @@ class Engine implements DrawingEngine {
     this.openCalls++;
     this.listeners.abort();
     cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.navigationFrame);
     this.gesture = null;
+    this.navigation = null;
     if (this.doc) freeDoc(this.doc);
     this.doc = null;
     this.history = new History();
@@ -296,6 +338,91 @@ class Engine implements DrawingEngine {
     return this.gesture && this.erasing ? doc.backup : doc.paint;
   }
 
+  // View -----------------------------------------------------------------------------------------
+
+  zoomBy(factor: number): void {
+    this.finishStroke();
+    this.navigation = null;
+    this.setView(moveView(this.view, this.snap(this.view.scale * factor), { x: 0.5, y: 0.5 }));
+  }
+
+  resetView(): void {
+    this.finishStroke();
+    this.navigation = null;
+    this.setView(WHOLE);
+  }
+
+  setPanning(on: boolean): void {
+    this.panning = on;
+    this.stack.style.cursor = on ? "grab" : "";
+  }
+
+  private snap(scale: number): number {
+    return scale < SNAP_ZOOM ? 1 : scale;
+  }
+
+  private setView(view: View): void {
+    const old = this.view;
+    this.view = view;
+    this.stack.style.transform = viewTransform(view);
+    const zoomed = view.scale > 1;
+    const canZoomIn = view.scale < MAX_ZOOM;
+    if (zoomed !== old.scale > 1 || canZoomIn !== old.scale < MAX_ZOOM) this.events.onViewChange?.({ zoomed, canZoomIn });
+  }
+
+  /** Viewport px to fractions of the frame, which itself never moves. */
+  private inFrame({ x, y }: Point): Point {
+    const rect = this.host.getBoundingClientRect();
+    return clientToArtboard(x, y, rect, 1, 1);
+  }
+
+  private readonly onWheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    if (!this.doc || this.gesture || this.navigation) return;
+    const unit = event.deltaMode === 1 ? 16 : 1;
+    const at = { x: event.clientX, y: event.clientY };
+    if (event.ctrlKey || event.metaKey) {
+      // Also how browsers report a trackpad pinch.
+      const step = Math.max(-50, Math.min(50, event.deltaY * unit));
+      this.setView(moveView(this.view, this.view.scale * Math.exp(-step * 0.01), this.inFrame(at)));
+    } else {
+      const to = { x: at.x - event.deltaX * unit, y: at.y - event.deltaY * unit };
+      this.setView(moveView(this.view, this.view.scale, this.inFrame(at), this.inFrame(to)));
+    }
+  };
+
+  private navigate(points: Map<number, Point>): void {
+    this.navigation = { points, from: { ...measure(points), view: this.view }, moving: false };
+  }
+
+  private renderNavigation(): void {
+    const { navigation } = this;
+    if (!navigation || (navigation.points.size < 2 && !this.panning)) return;
+    const { centre, spread } = measure(navigation.points);
+    const { from } = navigation;
+    if (!navigation.moving) {
+      const moved = Math.hypot(centre.x - from.centre.x, centre.y - from.centre.y);
+      if (moved < NAVIGATION_SLOP_PX && Math.abs(spread - from.spread) < NAVIGATION_SLOP_PX) return;
+      // Counted from the start: a quick flick may be over within one frame.
+      navigation.moving = true;
+    }
+    const scale = from.spread > 0 ? (from.view.scale * spread) / from.spread : from.view.scale;
+    this.setView(moveView(from.view, scale, this.inFrame(from.centre), this.inFrame(centre)));
+  }
+
+  private endNavigation(id: number): void {
+    const { navigation } = this;
+    if (!navigation?.points.has(id)) return;
+    cancelAnimationFrame(this.navigationFrame);
+    this.navigationFrame = 0;
+    this.renderNavigation();
+    navigation.points.delete(id);
+    if (this.view.scale < SNAP_ZOOM) this.setView(WHOLE);
+    // A remaining finger doesn't draw; a new one next to it pinches again.
+    if (navigation.points.size > 0) this.navigate(navigation.points);
+    else this.navigation = null;
+  }
+
   // Pointers -------------------------------------------------------------------------------------
 
   private readonly onDown = (event: PointerEvent): void => {
@@ -305,10 +432,14 @@ class Engine implements DrawingEngine {
     const now = performance.now();
     // The browser never sends two downs without an up; the up got lost, so keep what was drawn.
     if (this.gesture?.id === event.pointerId) this.finishStroke();
-    const verdict = judgePointerDown({ id: event.pointerId, type: event.pointerType }, this.gesture, now, this.lastPenAt);
+    const { gesture, origin } = this;
+    const active = gesture && { id: gesture.id, type: gesture.type, mayPinch: mayBecomePinch(now - origin.time, origin.moved) };
+    const verdict = judgePointerDown({ id: event.pointerId, type: event.pointerType }, active, now, this.lastPenAt);
     if (event.pointerType === "pen") this.lastPenAt = now;
     if (verdict === "ignore") return;
-    if (verdict === "takeover") this.cancelGesture();
+    if (verdict === "takeover" || verdict === "pinch") this.cancelGesture();
+    // A primary touch is the only one on the screen, so any finger still listed was lost.
+    if (this.navigation && (event.pointerType !== "touch" || event.isPrimary)) this.navigation = null;
 
     // Touch defaults are blocked here, so a focused text field must be left explicitly.
     const focused = document.activeElement;
@@ -318,6 +449,20 @@ class Engine implements DrawingEngine {
     } catch {
       // Synthetic or already released pointer: the window listeners still follow it.
     }
+    const at = { x: event.clientX, y: event.clientY };
+    if (this.navigation) {
+      if (this.navigation.points.size < 2) this.navigate(this.navigation.points.set(event.pointerId, at));
+      return;
+    }
+    if (verdict === "pinch" && gesture) {
+      this.navigate(new Map([[gesture.id, { x: origin.lastX, y: origin.lastY }], [event.pointerId, at]]));
+      return;
+    }
+    if (this.panning) {
+      this.navigate(new Map([[event.pointerId, at]]));
+      return;
+    }
+    this.origin = { x: at.x, y: at.y, time: now, moved: 0, lastX: at.x, lastY: at.y };
     this.gesture = this.begin(doc, event);
     this.feed(event);
   };
@@ -326,7 +471,19 @@ class Engine implements DrawingEngine {
     if (event.pointerType === "pen" && (this.gesture?.type === "pen" || event.target === this.stack)) {
       this.lastPenAt = performance.now();
     }
+    if (this.navigation?.points.has(event.pointerId)) {
+      this.navigation.points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      this.navigationFrame ||= requestAnimationFrame(() => {
+        this.navigationFrame = 0;
+        this.renderNavigation();
+      });
+      return;
+    }
     if (event.pointerId !== this.gesture?.id) return;
+    const { origin } = this;
+    origin.lastX = event.clientX;
+    origin.lastY = event.clientY;
+    origin.moved = Math.max(origin.moved, Math.hypot(event.clientX - origin.x, event.clientY - origin.y));
     if (event.pointerType === "mouse" && event.buttons === 0) {
       this.finishStroke();
       return;
@@ -337,6 +494,7 @@ class Engine implements DrawingEngine {
 
   private readonly onUp = (event: PointerEvent): void => {
     if (event.pointerType === "pen") this.lastPenAt = performance.now();
+    this.endNavigation(event.pointerId);
     if (event.pointerId !== this.gesture?.id) return;
     // Pressure is 0 on release and says nothing.
     this.feed(event, 0);
@@ -344,11 +502,13 @@ class Engine implements DrawingEngine {
   };
 
   private readonly onCancel = (event: PointerEvent): void => {
+    this.endNavigation(event.pointerId);
     if (event.pointerId === this.gesture?.id) this.cancelGesture();
   };
 
   /** Up and cancel come first; reaching this with a live stroke means they were lost. Keep the art. */
   private readonly onLostCapture = (event: PointerEvent): void => {
+    this.endNavigation(event.pointerId);
     if (event.pointerId === this.gesture?.id) this.finishStroke();
   };
 

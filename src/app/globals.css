@@ -40,6 +40,7 @@
   .btn:active:not(:disabled) { transform: translateY(1px); }
   .save-btn { padding-inline: 12px; }
   .save-btn span { display: none; }
+  @media (max-width: 380px) { .topbar { padding-inline: 4px; gap: 0; } .bar-group { gap: 0; } }
 
   .modes { grid-area: modes; display: flex; justify-content: center; gap: 6px; padding: 0 8px 4px; }
   .mode { display: flex; flex: 1; max-width: 200px; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 4px 8px; border-radius: 16px; background: var(--tint); border: 3px solid transparent; line-height: 1.2; }
@@ -55,6 +56,9 @@
   .banners { position: absolute; inset: 8px 8px auto; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
   .banner { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding: 8px 10px 8px 16px; border-radius: 18px; background: #fff; border: 2px solid var(--color-ink); }
   .banner-error { background: #ffe5e2; border-color: var(--color-danger); }
+  /* Only there while zoomed in: whatever it covers can be moved out from under it. */
+  .zoom-bar { position: absolute; bottom: 8px; left: 50%; translate: -50%; display: flex; gap: 4px; padding: 2px; border-radius: 18px; background: #fff; border: 2px solid #e6d8bf; }
+  .zoom-bar [aria-pressed="true"] { background: #2a5fd8; color: #fff; }
   .focus-bar { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; padding: 2px; border-radius: 18px; background: #fff; border: 2px solid #e6d8bf; }
 
   .tools { grid-area: tools; display: flex; justify-content: center; gap: 2px; background: #e3f0fb; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }

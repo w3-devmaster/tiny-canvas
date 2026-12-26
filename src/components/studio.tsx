@@ -1,6 +1,6 @@
 "use client";
 import {
-  CircleHelp, Download, FilePlus2, Images, Languages, Maximize, Menu, Minimize, Redo2, RefreshCw, Smartphone, Trash2, Undo2, WifiOff,
+  CircleHelp, Download, FilePlus2, Hand, Images, Languages, Maximize, Menu, Minimize, Redo2, RefreshCw, Shrink, Smartphone, Trash2, Undo2, WifiOff, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { APP } from "@/config/app";
@@ -39,7 +39,7 @@ export default function Studio() {
   const pwa = usePwa();
   const hostRef = useRef<HTMLDivElement>(null);
   const t = STRINGS[language];
-  const { project, history, save } = state;
+  const { project, history, save, view } = state;
   const mode: ProjectMode = project?.mode ?? "free-draw";
   const close = () => setDialog(undefined);
 
@@ -76,7 +76,10 @@ export default function Studio() {
     };
   }, [controller]);
 
-  const pick = (patch: Partial<ToolSettings>) => setSettings((s) => ({ ...s, ...patch }));
+  const pick = (patch: Partial<ToolSettings>) => {
+    controller.setHand(false); // choosing a tool means drawing again
+    setSettings((s) => ({ ...s, ...patch }));
+  };
   /** Choosing a colour while erasing means the child wants to draw again. */
   const pickColor = (color: string) => pick(settings.tool === "eraser" ? { color, tool: "crayon" } : { color });
 
@@ -121,6 +124,13 @@ export default function Studio() {
     { id: "trace", label: t.trace, tint: "#d3f0d9", icon: <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" strokeLinecap="round" strokeWidth="5"><path d="M6 34C12 6 22 6 25 24" stroke="#3fae49" /><path d="M27 32c3 8 11 8 15-14" stroke="#2e2a3b" strokeDasharray="0.1 9" /></svg> },
   ] as const;
 
+  const zoomLabel = view.zoomed ? t.zoomWhole : t.zoom;
+  const zoomButton = (testId: string) => (
+    <button type="button" className="icon-btn" aria-label={zoomLabel} title={zoomLabel} data-testid={testId} onClick={controller.toggleZoom}>
+      {view.zoomed ? <Shrink aria-hidden /> : <ZoomIn aria-hidden />}
+    </button>
+  );
+
   return (
     <div className="studio" data-focus={focusMode} data-testid="studio" data-ready={state.ready && !state.busy} data-save={save.state} data-project-id={project?.id}>
       <header className="topbar">
@@ -131,6 +141,7 @@ export default function Studio() {
           <button type="button" className="icon-btn" aria-label={t.newDrawing} title={t.newDrawing} data-testid="new" onClick={() => setDialog("paper")}><FilePlus2 aria-hidden /></button>
         </div>
         <div className="bar-group">
+          {zoomButton("zoom")}
           <button type="button" className="icon-btn wide-only" aria-label={t.fullscreen} title={t.fullscreen} data-testid="fullscreen" onClick={toggleFocus}><Maximize aria-hidden /></button>
           <button type="button" className="icon-btn wide-only" aria-label={t.clear} title={t.clear} data-testid="clear" onClick={() => setDialog("clear")}><Trash2 aria-hidden /></button>
           <button type="button" className="icon-btn" aria-label={t.undo} title={t.undo} data-testid="undo" disabled={!history.canUndo} onClick={controller.undo}><Undo2 aria-hidden /></button>
@@ -152,6 +163,13 @@ export default function Studio() {
             style={{ "--ratio": (project?.width ?? 4) / (project?.height ?? 3) } as CSSProperties} />
           {state.busy && <div className="desk-cover" role="status">{!state.ready && t.loading}</div>}
         </div>
+        {view.zoomed && (
+          <div className="zoom-bar" role="group" aria-label={t.zoom}>
+            <button type="button" className="icon-btn" aria-label={t.zoomOut} title={t.zoomOut} data-testid="zoom-out" onClick={() => controller.zoomBy(1 / 1.5)}><ZoomOut aria-hidden /></button>
+            <button type="button" className="icon-btn" aria-label={t.movePaper} title={t.movePaper} aria-pressed={view.hand} data-testid="zoom-hand" onClick={() => controller.setHand(!view.hand)}><Hand aria-hidden /></button>
+            <button type="button" className="icon-btn" aria-label={t.zoomIn} title={t.zoomIn} data-testid="zoom-in" disabled={!view.canZoomIn} onClick={() => controller.zoomBy(1.5)}><ZoomIn aria-hidden /></button>
+          </div>
+        )}
         <div className="banners">
           {save.state === "error" && (
             <div role="alert" className="banner banner-error" data-testid="save-error">
@@ -174,6 +192,7 @@ export default function Studio() {
         </div>
         {focusMode && (
           <div className="focus-bar">
+            {zoomButton("focus-zoom")}
             <button type="button" className="icon-btn" aria-label={t.undo} disabled={!history.canUndo} onClick={controller.undo}><Undo2 aria-hidden /></button>
             <button type="button" className="icon-btn" aria-label={t.exitFullscreen} data-testid="exit-fullscreen" onClick={toggleFocus}><Minimize aria-hidden /></button>
           </div>

@@ -1,6 +1,6 @@
 import { getLineArt } from "@/content";
 import { createDrawingEngine, type DrawingEngine, type HistoryState, type ToolSettings } from "@/engine";
-import { ARTBOARD_SIZES, type Orientation, type ProjectMode } from "@/engine/types";
+import { ARTBOARD_SIZES, type Orientation, type ProjectMode, type ViewState } from "@/engine/types";
 import {
   createAutosaver, createProjectStore, loadPreferences, savePreferences,
 } from "@/storage";
@@ -18,6 +18,8 @@ export interface StudioState {
   project?: ProjectMeta;
   history: HistoryState;
   save: SaveStatus;
+  /** The paper is magnified; `hand` means dragging moves it instead of drawing. */
+  view: ViewState & { hand: boolean };
   notice?: Notice;
   /** Leaving would lose work that could not be stored; waiting for resolveUnsaved(). */
   askUnsaved: boolean;
@@ -34,6 +36,7 @@ export interface NewDocument {
 
 const INITIAL: StudioState = {
   ready: false, busy: true, history: { canUndo: false, canRedo: false }, save: { state: "idle" }, askUnsaved: false,
+  view: { zoomed: false, canZoomIn: true, hand: false },
 };
 
 /** Owns the engine, the open project and its autosaver, outside React rendering. */
@@ -72,6 +75,12 @@ export class StudioController {
     const engine = createDrawingEngine(host, {
       onCommit: () => { this.#untouched = false; this.#changed = true; this.#autosaver?.schedule(); },
       onHistoryChange: (history) => { if (mountId === this.#mountId) this.#set({ history }); },
+      onViewChange: (view) => {
+        // Nothing to move once the whole paper shows.
+        const hand = view.zoomed && this.#state.view.hand;
+        engine.setPanning(hand);
+        if (mountId === this.#mountId) this.#set({ view: { ...view, hand } });
+      },
     });
     this.#engine = engine;
     if (this.#tool) engine.setTool(this.#tool);
@@ -280,6 +289,13 @@ export class StudioController {
   setTool(settings: ToolSettings) {
     this.#tool = settings;
     this.#engine?.setTool(settings);
+  }
+  toggleZoom = () => { if (this.#state.view.zoomed) this.#engine?.resetView(); else this.#engine?.zoomBy(2); };
+  zoomBy(factor: number) { this.#engine?.zoomBy(factor); }
+  setHand(hand: boolean) {
+    if (this.#state.view.hand === hand) return;
+    this.#engine?.setPanning(hand);
+    this.#set({ view: { ...this.#state.view, hand } });
   }
   undo = () => { if (!this.#state.busy) this.#engine?.undo(); };
   redo = () => { if (!this.#state.busy) this.#engine?.redo(); };

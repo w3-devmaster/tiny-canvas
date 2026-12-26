@@ -11,7 +11,7 @@ for (const [width, height] of SIZES) {
     const paper = (await page.getByTestId("artboard").boundingBox())!;
     expect(paper.width * paper.height).toBeGreaterThan(width * height * (Math.min(width, height) < 400 ? 0.2 : 0.35));
     expect(paper.width / paper.height).toBeCloseTo(4 / 3, 1);
-    const names = ["menu", "open-gallery", "new", "undo", "redo", "export", "mode-free-draw", "mode-coloring", "mode-trace",
+    const names = ["menu", "open-gallery", "new", "zoom", "undo", "redo", "export", "mode-free-draw", "mode-coloring", "mode-trace",
       "tool-pencil", "tool-marker", "tool-crayon", "tool-brush", "tool-fill", "tool-eraser", "tool-sticker", "size-10", "size-90", "size-slider"];
     for (const name of names) {
       const box = (await page.getByTestId(name).boundingBox())!;
@@ -38,6 +38,9 @@ test("no accessibility violations in the workspace and dialogs, in both language
     expect(violations.map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
   };
   await check("workspace");
+  await page.getByTestId("zoom").click();
+  await check("zoomed");
+  await page.getByTestId("zoom").click();
   await page.getByTestId("menu").click();
   await check("menu");
   await page.getByTestId("language").click();

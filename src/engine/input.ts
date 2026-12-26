@@ -55,17 +55,27 @@ export class PressureTracker {
 /** Touches this soon after pen activity are assumed to be the resting hand. */
 export const PALM_WINDOW_MS = 500;
 
-export type PointerVerdict = "start" | "ignore" | "takeover";
+export type PointerVerdict = "start" | "ignore" | "takeover" | "pinch";
+
+/** A second finger this soon after the first, or while it has hardly moved, means a pinch and not a stroke. */
+const PINCH_WINDOW_MS = 300;
+const PINCH_SLOP_PX = 16;
+
+/** Later than this, the stroke is real drawing and a stray second finger must not undo it. */
+export function mayBecomePinch(ageMs: number, movedPx: number): boolean {
+  return ageMs < PINCH_WINDOW_MS || movedPx < PINCH_SLOP_PX;
+}
 
 /** Decides what a new pointerdown does, given the stroke in progress and the last pen activity. */
 export function judgePointerDown(
   incoming: { id: number; type: string },
-  active: { id: number; type: string } | null,
+  active: { id: number; type: string; mayPinch?: boolean } | null,
   now: number,
   lastPenAt: number,
 ): PointerVerdict {
   if (incoming.type === "touch" && now - lastPenAt < PALM_WINDOW_MS) return "ignore";
   if (!active) return "start";
   if (incoming.type === "pen" && active.type === "touch") return "takeover";
+  if (incoming.type === "touch" && active.type === "touch" && active.mayPinch) return "pinch";
   return "ignore";
 }
