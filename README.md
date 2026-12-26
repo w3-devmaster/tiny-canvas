@@ -27,13 +27,23 @@ E2E ทดสอบกับ `out/` จึงต้อง `pnpm build` ก่อ
 
 ## Deploy
 
-อัปโหลดโฟลเดอร์ `out/` ไปยัง static host ใดก็ได้ เช่น Cloudflare Pages, Netlify, GitHub Pages (โดเมนของตัวเอง) หรือ nginx
+อัปโหลดโฟลเดอร์ `out/` ไปยัง static host ใดก็ได้ เช่น Cloudflare Pages, Netlify, GitHub Pages หรือ nginx
 
 - Build command: `pnpm build` และ output directory: `out`
 - ต้องเป็น **HTTPS** ไม่เช่นนั้นโหมดออฟไลน์และการติดตั้งจะไม่ทำงาน
-- ต้องอยู่ที่ **root ของโดเมน** ไม่รองรับ subpath
+- ถ้าไม่ได้อยู่ที่ root ของโดเมน ให้ build ด้วย `BASE_PATH=/ชื่อ-subpath pnpm build`
 - ตั้ง `Cache-Control: no-cache` ให้ `/sw.js` และ `/index.html` ส่วน `/_next/static/*` แคชได้ยาว
 - ทุกครั้งที่ deploy ผู้ใช้เดิมจะเห็นแถบ “มีเวอร์ชันใหม่” แอปจะรีโหลดต่อเมื่อกดอัปเดตและเก็บรูปเสร็จแล้วเท่านั้น
+
+### GitHub Pages
+
+เว็บจริงอยู่ที่ https://w3-devmaster.github.io/tiny-canvas/ อัปเดตด้วยคำสั่งนี้ (ไม่ได้ deploy เองเมื่อ push `main`)
+
+```bash
+pnpm deploy:pages
+```
+
+คำสั่งนี้ build ลง `out-pages/` แล้ว push ทับ branch `gh-pages` ทดสอบเว็บจริงได้ด้วย `E2E_URL=https://w3-devmaster.github.io/tiny-canvas/ pnpm test:e2e`
 
 ## โครงสร้าง
 

@@ -23,7 +23,7 @@ export async function ready(page: Page) {
   await expect(page.getByTestId("studio")).toHaveAttribute("data-ready", "true");
 }
 export async function openApp(page: Page) {
-  await page.goto("/");
+  await page.goto("./");
   await ready(page);
 }
 export async function stored(page: Page) {

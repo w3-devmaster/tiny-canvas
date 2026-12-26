@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 4319;
-const baseURL = `http://127.0.0.1:${PORT}`;
+/** E2E_URL tests a deployed site; BASE_PATH and OUT_DIR test a subpath build. The trailing slash matters. */
+const baseURL = process.env.E2E_URL ?? `http://127.0.0.1:${PORT}${process.env.BASE_PATH ?? ""}/`;
 
 /** Runs against the production export: `pnpm build` first. */
 export default defineConfig({
@@ -19,7 +20,7 @@ export default defineConfig({
       use: { ...devices["iPad Pro 11 landscape"], viewport: { width: 1024, height: 768 }, hasTouch: true },
     },
   ],
-  webServer: {
+  webServer: process.env.E2E_URL ? undefined : {
     command: "node scripts/serve.mjs",
     url: baseURL,
     env: { PORT: String(PORT) },

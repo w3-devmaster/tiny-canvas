@@ -1,5 +1,5 @@
 // Dependency-free static server for the production export in out/.
-// Usage: [PORT=4173] [HOST=127.0.0.1] node scripts/serve.mjs
+// Usage: [PORT=4173] [HOST=127.0.0.1] [OUT_DIR=out] [BASE_PATH=/sub] node scripts/serve.mjs
 // Service workers need HTTPS or localhost, so exposing it with HOST=0.0.0.0 gives other devices
 // the app but not offline mode.
 import { createReadStream } from "node:fs";
@@ -8,8 +8,9 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../out", import.meta.url));
+const root = fileURLToPath(new URL(`../${process.env.OUT_DIR ?? "out"}`, import.meta.url));
 const port = Number(process.env.PORT ?? 4173);
+const basePath = process.env.BASE_PATH ?? "";
 const host = process.env.HOST ?? "127.0.0.1";
 
 const MIME = {
@@ -62,7 +63,7 @@ const server = createServer(async (req, res) => {
     return;
   }
   const urlPath = (req.url ?? "/").split(/[?#]/, 1)[0];
-  const found = await resolveFile(urlPath);
+  const found = urlPath.startsWith(`${basePath}/`) ? await resolveFile(urlPath.slice(basePath.length)) : undefined;
   const target = found ?? (await resolveFile("/404.html"));
   const status = found ? 200 : 404;
   if (!target) {
@@ -93,4 +94,4 @@ if (!(await stat(path.join(root, "index.html")).catch(() => undefined))) {
   console.error("out/index.html not found. Run `pnpm build` first.");
   process.exit(1);
 }
-server.listen(port, host, () => console.log(`TinyCanvas: http://${host}:${port}`));
+server.listen(port, host, () => console.log(`TinyCanvas: http://${host}:${port}${basePath}/`));

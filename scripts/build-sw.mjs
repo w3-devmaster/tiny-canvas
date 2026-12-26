@@ -6,7 +6,8 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const outDir = fileURLToPath(new URL("../out/", import.meta.url));
+const outDir = fileURLToPath(new URL(`../${process.env.OUT_DIR ?? "out"}/`, import.meta.url));
+const base = process.env.BASE_PATH ?? "";
 const templateFile = fileURLToPath(new URL("./sw.template.js", import.meta.url));
 
 /**
@@ -38,7 +39,7 @@ if (!files.includes("index.html")) {
 }
 
 const template = await readFile(templateFile, "utf8");
-const hash = createHash("sha256").update(template);
+const hash = createHash("sha256").update(template).update(base);
 let bytes = 0;
 for (const file of files) {
   const content = await readFile(path.join(outDir, file));
@@ -49,13 +50,14 @@ const version = hash.digest("hex").slice(0, 16);
 
 // "/" rather than "/index.html": many hosts redirect the latter.
 const urls = files.map((file) =>
-  file === "index.html" ? "/" : `/${file.split("/").map(encodeURIComponent).join("/")}`,
+  file === "index.html" ? `${base}/` : `${base}/${file.split("/").map(encodeURIComponent).join("/")}`,
 );
 
 const output = template
   .replace('"__VERSION__"', () => JSON.stringify(version))
+  .replace('"__BASE__"', () => JSON.stringify(base))
   .replace('["__PRECACHE__"]', () => JSON.stringify(urls, null, 2));
-if (/"__(VERSION|PRECACHE)__"/.test(output)) throw new Error("sw.template.js placeholders were not replaced");
+if (/"__(VERSION|BASE|PRECACHE)__"/.test(output)) throw new Error("sw.template.js placeholders were not replaced");
 
 await writeFile(path.join(outDir, "sw.js"), output);
 console.log(`Service worker ${version}: ${urls.length} files, ${(bytes / 1024).toFixed(0)} KiB precached`);

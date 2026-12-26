@@ -1,5 +1,7 @@
 /* TinyCanvas service worker. Generated from scripts/sw.template.js by scripts/build-sw.mjs. */
 const VERSION = "__VERSION__";
+/** "" at the domain root, otherwise e.g. "/tiny-canvas". */
+const BASE = "__BASE__";
 const PRECACHE = ["__PRECACHE__"];
 
 const CACHE_PREFIX = "tiny-canvas-";
@@ -74,13 +76,13 @@ async function handleNavigation(request, pathname) {
     PRECACHED.has(path),
   );
   const cache = await caches.open(CACHE);
-  const key = pathname === "/index.html" ? "/" : known;
+  const key = pathname === `${BASE}/index.html` ? `${BASE}/` : known;
   const cached = key && (await cache.match(key, { ignoreVary: true }));
   if (cached) return cached;
   try {
     return await fetch(request);
   } catch (error) {
-    const shell = await cache.match("/", { ignoreVary: true });
+    const shell = await cache.match(`${BASE}/`, { ignoreVary: true });
     if (shell) return shell;
     throw error;
   }
@@ -94,7 +96,7 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET" || request.headers.has("range")) return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || url.pathname === "/sw.js") return;
+  if (url.origin !== self.location.origin || url.pathname === `${BASE}/sw.js`) return;
 
   if (request.mode === "navigate") {
     event.respondWith(handleNavigation(request, url.pathname));
@@ -102,7 +104,7 @@ self.addEventListener("fetch", (event) => {
   }
   // Query strings are ignored only for files: "/?_rsc=..." is not the HTML page.
   const isFile = /\.[^/]+$/.test(url.pathname);
-  if (isFile && (PRECACHED.has(url.pathname) || url.pathname.startsWith("/_next/static/"))) {
+  if (isFile && (PRECACHED.has(url.pathname) || url.pathname.startsWith(`${BASE}/_next/static/`))) {
     event.respondWith(handleAsset(request, url.pathname));
   }
 });

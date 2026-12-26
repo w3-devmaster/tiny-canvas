@@ -6,3 +6,6 @@ export const APP = {
   themeColor: "#FFF8EC",
   backgroundColor: "#FFF8EC",
 } as const;
+
+/** "" at the domain root, otherwise e.g. "/tiny-canvas". Set by next.config.ts. */
+export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";

@@ -1,3 +1,4 @@
+import { BASE_PATH } from "@/config/app";
 import { isIosSafari } from "./platform";
 import type { PwaState } from "./types";
 
@@ -70,7 +71,7 @@ export function createPwaController(win: Window, reload: () => void = () => win.
       refresh();
     });
     try {
-      registration = await sw.register("/sw.js", { scope: "/", updateViaCache: "none" });
+      registration = await sw.register(`${BASE_PATH}/sw.js`, { scope: `${BASE_PATH}/`, updateViaCache: "none" });
     } catch {
       return; // Private mode, blocked storage, offline: the app works without it.
     }
