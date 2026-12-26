@@ -1,0 +1,108 @@
+/* TinyCanvas service worker. Generated from scripts/sw.template.js by scripts/build-sw.mjs. */
+const VERSION = "__VERSION__";
+const PRECACHE = ["__PRECACHE__"];
+
+const CACHE_PREFIX = "tiny-canvas-";
+const CACHE = CACHE_PREFIX + VERSION;
+const PRECACHED = new Set(PRECACHE);
+
+/** Some hosts redirect; browsers refuse a redirected response for a navigation, so unwrap it. */
+async function fetchForPrecache(url) {
+  const response = await fetch(new Request(url, { cache: "reload", credentials: "same-origin" }));
+  if (!response.ok) throw new Error(`Precache failed: ${response.status} ${url}`);
+  if (!response.redirected) return response;
+  return new Response(await response.blob(), { status: 200, headers: response.headers });
+}
+
+/** All or nothing: if any file fails, installation fails and the previous version stays in charge. */
+async function install() {
+  const cache = await caches.open(CACHE);
+  try {
+    await Promise.all(PRECACHE.map(async (url) => cache.put(url, await fetchForPrecache(url))));
+  } catch (error) {
+    await caches.delete(CACHE);
+    throw error;
+  }
+}
+
+/**
+ * Deletes caches of older versions, unless more than `maxWindows` tabs are open: a tab still
+ * running the previous version (with a drawing we must not interrupt) may yet lazy-load a chunk
+ * that only its own cache has. While another worker is installing or waiting, its newer cache is
+ * indistinguishable from an old one, so cleaning is left to that worker.
+ */
+async function deleteOldCaches(maxWindows) {
+  if (self.registration.installing || self.registration.waiting) return;
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (windows.length > maxWindows) return;
+  const names = await caches.keys();
+  await Promise.all(
+    names.filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE).map((name) => caches.delete(name)),
+  );
+}
+
+self.addEventListener("install", (event) => {
+  // No skipWaiting(): an update waits until the page asks for it or every tab is closed.
+  event.waitUntil(install());
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      await deleteOldCaches(0);
+      // Makes the very first visit offline capable. The page ignores this unless it asked to update.
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") event.waitUntil(self.skipWaiting());
+  // Sent by a freshly loaded page, which is therefore running the current version.
+  if (event.data?.type === "CLEAN_UP") event.waitUntil(deleteOldCaches(1));
+});
+
+/** This version first, then caches kept for tabs that still run an older version. */
+async function matchAsset(pathname) {
+  const current = await (await caches.open(CACHE)).match(pathname, { ignoreVary: true });
+  return current ?? caches.match(pathname, { ignoreVary: true });
+}
+
+async function handleNavigation(request, pathname) {
+  // Cache first, so the HTML always matches the cached scripts it refers to.
+  const known = [pathname, `${pathname}.html`, `${pathname.replace(/\/$/, "")}/index.html`].find((path) =>
+    PRECACHED.has(path),
+  );
+  const cache = await caches.open(CACHE);
+  const key = pathname === "/index.html" ? "/" : known;
+  const cached = key && (await cache.match(key, { ignoreVary: true }));
+  if (cached) return cached;
+  try {
+    return await fetch(request);
+  } catch (error) {
+    const shell = await cache.match("/", { ignoreVary: true });
+    if (shell) return shell;
+    throw error;
+  }
+}
+
+async function handleAsset(request, pathname) {
+  return (await matchAsset(pathname)) ?? fetch(request);
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET" || request.headers.has("range")) return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.pathname === "/sw.js") return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(handleNavigation(request, url.pathname));
+    return;
+  }
+  // Query strings are ignored only for files: "/?_rsc=..." is not the HTML page.
+  const isFile = /\.[^/]+$/.test(url.pathname);
+  if (isFile && (PRECACHED.has(url.pathname) || url.pathname.startsWith("/_next/static/"))) {
+    event.respondWith(handleAsset(request, url.pathname));
+  }
+});
