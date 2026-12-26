@@ -1,6 +1,6 @@
 "use client";
 import {
-  Download, FilePlus2, Images, Languages, Maximize, Menu, Minimize, Redo2, RefreshCw, Smartphone, Trash2, Undo2, WifiOff,
+  CircleHelp, Download, FilePlus2, Images, Languages, Maximize, Menu, Minimize, Redo2, RefreshCw, Smartphone, Trash2, Undo2, WifiOff,
 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { APP } from "@/config/app";
@@ -12,6 +12,7 @@ import { loadPreferences, savePreferences } from "@/storage";
 import type { Language } from "@/storage/types";
 import { ExportDialog } from "./export-dialog";
 import { Gallery } from "./gallery";
+import { KeepDialog } from "./keep-dialog";
 import { Confirm, Modal } from "./modal";
 import { ColoringPicker, PaperPicker, TracePicker } from "./pickers";
 import { StudioController, type NewDocument } from "./studio-controller";
@@ -32,6 +33,7 @@ export default function Studio() {
   const [language, setLanguage] = useState<Language>(initial.language);
   const [settings, setSettings] = useState<ToolSettings>({ tool: initial.tool, color: initial.color, size: initial.size, sticker: initial.sticker });
   const [dialog, setDialog] = useState<Dialog>();
+  const [askToKeep, setAskToKeep] = useState(initial.askToKeep);
   const [focusMode, setFocusMode] = useState(false);
   const [updateBlocked, setUpdateBlocked] = useState(false);
   const pwa = usePwa();
@@ -77,6 +79,11 @@ export default function Studio() {
   const pick = (patch: Partial<ToolSettings>) => setSettings((s) => ({ ...s, ...patch }));
   /** Choosing a colour while erasing means the child wants to draw again. */
   const pickColor = (color: string) => pick(settings.tool === "eraser" ? { color, tool: "crayon" } : { color });
+
+  const changeAskToKeep = (ask: boolean) => {
+    setAskToKeep(ask);
+    savePreferences({ askToKeep: ask });
+  };
 
   const toggleFocus = () => {
     if (focusMode) {
@@ -228,6 +235,9 @@ export default function Studio() {
             <button type="button" className="row" data-testid="language" onClick={() => setLanguage(language === "th" ? "en" : "th")}>
               <Languages aria-hidden />{t.language}<b className="ml-auto" lang={language === "th" ? "en" : "th"}>{language === "th" ? "English" : "ไทย"}</b>
             </button>
+            <button type="button" className="row" role="switch" aria-checked={askToKeep} data-testid="ask-to-keep" onClick={() => changeAskToKeep(!askToKeep)}>
+              <CircleHelp aria-hidden />{t.askToKeep}<b className="ml-auto" aria-hidden>{askToKeep ? t.on : t.off}</b>
+            </button>
             {pwa.canInstall && <button type="button" className="row" onClick={() => void pwa.promptInstall()}><Smartphone aria-hidden />{t.install}</button>}
             {pwa.showIosHint && <button type="button" className="row" onClick={() => setDialog("ios")}><Smartphone aria-hidden />{t.iosTitle}</button>}
           </div>
@@ -253,6 +263,9 @@ export default function Studio() {
         <Modal title={t.iosTitle} closeLabel={t.close} onClose={close}>
           <ol className="grid list-decimal gap-3 pl-6 text-lg">{t.iosSteps.map((s) => <li key={s}>{s}</li>)}</ol>
         </Modal>
+      )}
+      {state.askKeep && (
+        <KeepDialog t={t} isNew={state.askKeep.isNew} onAnswer={(answer, remember) => { if (remember) changeAskToKeep(false); controller.resolveKeep(answer); }} />
       )}
       {state.askUnsaved && (
         <Confirm danger title={t.unsavedTitle} body={t.unsavedBody} confirm={t.unsavedLeave} cancel={t.unsavedStay} closeLabel={t.close} testId="unsaved-dialog"

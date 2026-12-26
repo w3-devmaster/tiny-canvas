@@ -93,5 +93,7 @@ export interface Preferences {
   size: number;
   sticker: StickerId;
   currentProjectId?: string;
+  /** Ask whether to keep a painted picture when leaving it. If false it is always kept. */
+  askToKeep: boolean;
 }
 /** "@/storage" also exports DEFAULT_PREFERENCES, loadPreferences(), savePreferences(patch: Partial<Preferences>): void */

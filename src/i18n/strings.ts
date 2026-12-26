@@ -22,6 +22,8 @@ export interface Strings {
   share: string; download: string; preparing: string; exportFailed: string; exportHint: string;
   saveErrorQuota: string; saveErrorOther: string; openFailed: string; actionFailed: string;
   unsavedTitle: string; unsavedBody: string; unsavedLeave: string; unsavedStay: string;
+  keepTitle: string; keepBodyNew: string; keepBodyChanged: string; keepRemember: string; keepKeep: string; keepDiscard: string; keepStay: string;
+  askToKeep: string; on: string; off: string;
   saved: string; saving: string; notSaved: string; offlineReady: string;
   install: string; iosTitle: string; iosSteps: readonly string[];
   updateReady: string; updateNow: string; updateBlocked: string;
@@ -49,6 +51,9 @@ export const STRINGS: Record<Language, Strings> = {
     share: "แชร์", download: "ดาวน์โหลด", preparing: "กำลังเตรียมรูป…", exportFailed: "ทำไฟล์รูปไม่สำเร็จ ลองอีกครั้งนะ", exportHint: "เก็บเป็นไฟล์ PNG",
     saveErrorQuota: "พื้นที่ในเครื่องเต็ม รูปนี้ยังไม่ถูกเก็บ", saveErrorOther: "เก็บรูปนี้ในเครื่องไม่ได้", openFailed: "เปิดผลงานนี้ไม่ได้", actionFailed: "ทำไม่สำเร็จ ลองอีกครั้งนะ",
     unsavedTitle: "รูปนี้ยังไม่ถูกเก็บ", unsavedBody: "ถ้าไปต่อ รูปที่วาดอยู่จะหายไป บันทึกรูปภาพก่อนได้นะ", unsavedLeave: "ไปต่อโดยไม่เก็บ", unsavedStay: "อยู่ต่อ",
+    keepTitle: "เก็บรูปนี้ไว้ไหม?", keepBodyNew: "ถ้าเก็บ รูปจะอยู่ใน “ผลงานของฉัน” ถ้าไม่เก็บ รูปจะหายไป", keepBodyChanged: "ถ้าไม่เก็บ รูปจะกลับไปเป็นแบบก่อนเปิดมาวาดครั้งนี้",
+    keepRemember: "จำไว้ ครั้งหน้าเก็บให้เลย", keepKeep: "เก็บไว้", keepDiscard: "ไม่เก็บ", keepStay: "วาดต่อ",
+    askToKeep: "ถามก่อนออกจากรูป", on: "เปิด", off: "ปิด",
     saved: "เก็บในเครื่องแล้ว", saving: "กำลังเก็บ…", notSaved: "ยังไม่ได้เก็บ", offlineReady: "ใช้แบบไม่มีเน็ตได้แล้ว",
     install: "ติดตั้งแอป", iosTitle: "เพิ่มไว้ที่หน้าจอโฮม", iosSteps: ["กดปุ่มแชร์ในแถบของ Safari", "เลือก “เพิ่มไปยังหน้าจอโฮม”", "กด “เพิ่ม”"],
     updateReady: "มีเวอร์ชันใหม่", updateNow: "อัปเดต", updateBlocked: "ยังอัปเดตไม่ได้ เพราะรูปนี้ยังไม่ถูกเก็บ",
@@ -74,6 +79,9 @@ export const STRINGS: Record<Language, Strings> = {
     share: "Share", download: "Download", preparing: "Getting your picture ready…", exportFailed: "The picture file couldn't be made. Please try again.", exportHint: "Keep it as a PNG file",
     saveErrorQuota: "This device is full. This picture isn't stored yet.", saveErrorOther: "This picture can't be stored on this device.", openFailed: "This picture couldn't be opened.", actionFailed: "That didn't work. Please try again.",
     unsavedTitle: "This picture isn't stored", unsavedBody: "If you go on, the picture you are drawing will be lost. You can save it as a file first.", unsavedLeave: "Go on without it", unsavedStay: "Stay here",
+    keepTitle: "Keep this picture?", keepBodyNew: "Keep it and it goes to My Art. Otherwise it will be gone.", keepBodyChanged: "If you don't keep it, the picture goes back to how it was before you opened it this time.",
+    keepRemember: "Remember: always keep, don't ask again", keepKeep: "Keep it", keepDiscard: "Don't keep", keepStay: "Keep drawing",
+    askToKeep: "Ask before leaving a picture", on: "On", off: "Off",
     saved: "Stored on this device", saving: "Storing…", notSaved: "Not stored yet", offlineReady: "Ready to use offline",
     install: "Install app", iosTitle: "Add to Home Screen", iosSteps: ["Tap the Share button in Safari", "Choose “Add to Home Screen”", "Tap “Add”"],
     updateReady: "New version available", updateNow: "Update", updateBlocked: "Can't update yet, because this picture isn't stored.",

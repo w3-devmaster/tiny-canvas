@@ -12,6 +12,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   color: "#e0323c",
   size: 24,
   sticker: "heart",
+  askToKeep: true,
 };
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -28,6 +29,7 @@ function validate(raw: unknown): Preferences {
     size:
       typeof size === "number" && size >= MIN_SIZE && size <= MAX_SIZE ? size : DEFAULT_PREFERENCES.size,
     sticker: oneOf(input.sticker, STICKER_IDS, DEFAULT_PREFERENCES.sticker),
+    askToKeep: typeof input.askToKeep === "boolean" ? input.askToKeep : DEFAULT_PREFERENCES.askToKeep,
   };
   if (typeof currentProjectId === "string" && currentProjectId.length > 0 && currentProjectId.length <= 100) {
     result.currentProjectId = currentProjectId;

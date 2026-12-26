@@ -8,6 +8,8 @@ import type { Autosaver, ProjectMeta, ProjectStore, SaveStatus } from "@/storage
 
 export type Notice = "openFailed" | "actionFailed";
 
+export type KeepAnswer = "keep" | "discard" | "stay";
+
 export interface StudioState {
   /** A document is open and accepts input. */
   ready: boolean;
@@ -19,6 +21,8 @@ export interface StudioState {
   notice?: Notice;
   /** Leaving would lose work that could not be stored; waiting for resolveUnsaved(). */
   askUnsaved: boolean;
+  /** Leaving a painted picture; waiting for resolveKeep(). */
+  askKeep?: { isNew: boolean };
 }
 
 export interface NewDocument {
@@ -44,6 +48,11 @@ export class StudioController {
   #answerUnsaved?: (leave: boolean) => void;
   /** Template opened in this session with nothing drawn on it: dropped on leaving, so browsing doesn't fill the gallery. */
   #untouched = false;
+  /** Painted on since it was opened. */
+  #changed = false;
+  /** The open picture as it was when opened; undefined if it is new. For "don't keep". */
+  #original?: { paint: Blob; thumbnail?: Blob; updatedAt: number };
+  #answerKeep?: (answer: KeepAnswer) => void;
   #askedDurable = false;
 
   subscribe = (listener: () => void) => {
@@ -61,7 +70,7 @@ export class StudioController {
     const mountId = ++this.#mountId;
     this.#state = INITIAL;
     const engine = createDrawingEngine(host, {
-      onCommit: () => { this.#untouched = false; this.#autosaver?.schedule(); },
+      onCommit: () => { this.#untouched = false; this.#changed = true; this.#autosaver?.schedule(); },
       onHistoryChange: (history) => { if (mountId === this.#mountId) this.#set({ history }); },
     });
     this.#engine = engine;
@@ -135,6 +144,9 @@ export class StudioController {
     });
     this.#autosaver = autosaver;
     this.#untouched = false;
+    this.#changed = false;
+    // Copied now: the autosaver updates `meta` in place.
+    this.#original = paint && { paint, thumbnail: meta.thumbnailBlob, updatedAt: meta.updatedAt };
     savePreferences({ currentProjectId: meta.id });
     this.#set({ ready: true, busy: false, project: meta, save: { state: "idle" }, notice: undefined });
   }
@@ -151,12 +163,24 @@ export class StudioController {
     if (this.#state.busy || !this.#engine) return false;
     this.#set({ busy: true, notice: undefined });
     try {
-      if (!(await this.flush()) && !(await this.#confirmLeave())) return false;
+      // Stored before asking, so a crash or a closed tab while the question is open loses nothing.
+      let discard = false;
+      if (!(await this.flush())) {
+        if (!(await this.#confirmLeave())) return false;
+      } else if (this.#changed && loadPreferences().askToKeep) {
+        const answer = await this.#askKeep();
+        if (answer === "stay") return false;
+        discard = answer === "discard";
+      }
       const target = await next();
       if (!target) throw new Error("Project not found");
-      const leaving = this.#untouched ? this.#state.project?.id : undefined;
+      const { project } = this.#state;
+      const original = this.#original;
+      const leaving = this.#untouched ? project?.id : undefined;
       await this.#show(target.meta, target.paint);
       if (leaving && leaving !== target.meta.id) void this.store.remove(leaving).catch(() => {});
+      // Only once the next picture is open: if that fails, the current one stays as it is.
+      if (discard && project) await this.#discard(project, original).catch(() => this.#set({ notice: "actionFailed" }));
       return true;
     } catch {
       this.#set({ notice: "openFailed" });
@@ -164,6 +188,26 @@ export class StudioController {
     } finally {
       this.#set({ busy: false });
     }
+  }
+
+  /** Undoes this visit: removes a new picture, puts an older one back as it was. */
+  async #discard(meta: ProjectMeta, original?: { paint: Blob; thumbnail?: Blob; updatedAt: number }) {
+    if (!original) return this.store.remove(meta.id);
+    // A newer version from another tab has a higher revision and is left alone.
+    await this.store.save({ ...meta, revision: meta.revision + 1, updatedAt: original.updatedAt }, original.paint, original.thumbnail);
+  }
+
+  #askKeep(): Promise<KeepAnswer> {
+    return new Promise((resolve) => {
+      this.#answerKeep = resolve;
+      this.#set({ askKeep: { isNew: !this.#original } });
+    });
+  }
+
+  resolveKeep(answer: KeepAnswer) {
+    this.#set({ askKeep: undefined });
+    this.#answerKeep?.(answer);
+    this.#answerKeep = undefined;
   }
 
   #confirmLeave(): Promise<boolean> {

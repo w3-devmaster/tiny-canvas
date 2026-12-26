@@ -1,4 +1,4 @@
-import { choose, expect, exportPng, fingerprint, openApp, openTemplate, pngDifference, pngFingerprint, projectId, ready, stored, stroke, tap, test } from "./helpers";
+import { choose, expect, exportPng, fingerprint, left, openApp, openTemplate, pngDifference, pngFingerprint, projectId, ready, stored, stroke, tap, test } from "./helpers";
 
 test("a drawing survives refresh pixel for pixel, on every kind of page", async ({ page }) => {
   await openApp(page);
@@ -28,17 +28,17 @@ test("switching right after drawing never mixes drawings", async ({ page }) => {
   const first = { id: await projectId(page), art: await fingerprint(page) };
   await page.getByTestId("new").click(); // no waiting for the debounce
   await page.getByTestId("paper-portrait").click();
-  await expect.poll(() => projectId(page)).not.toBe(first.id);
-  await ready(page);
+  await left(page, first.id);
   await choose(page, "marker", "3fae49");
   await tap(page, 600, 800, 1200, 1600);
   const second = { id: await projectId(page), art: await fingerprint(page) };
   expect(second.art).toMatch(/^1200x1600:/);
   for (const p of [first, second, first]) {
+    const before = await projectId(page);
     await page.getByTestId("open-gallery").click();
     await page.locator(`[data-project-id="${p.id}"] button.card`).click();
-    await expect.poll(() => projectId(page)).toBe(p.id);
-    await ready(page);
+    await left(page, before);
+    expect(await projectId(page)).toBe(p.id);
     expect(await fingerprint(page)).toBe(p.art);
   }
 });

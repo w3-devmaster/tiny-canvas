@@ -30,7 +30,7 @@ describe("preferences", () => {
   it("replaces only the invalid fields", () => {
     data.set(
       KEY,
-      JSON.stringify({ language: "fr", tool: "laser", color: "red;}", size: 1e9, sticker: "star", currentProjectId: 7, x: 1 }),
+      JSON.stringify({ language: "fr", tool: "laser", color: "red;}", size: 1e9, sticker: "star", currentProjectId: 7, askToKeep: "no", x: 1 }),
     );
     expect(loadPreferences()).toEqual({ ...DEFAULT_PREFERENCES, sticker: "star" });
   });

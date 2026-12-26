@@ -113,6 +113,14 @@ export async function openTemplate(page: Page, id: string) {
   await page.getByTestId(`category-${getTemplate(id)?.category ?? getExercise(id)!.category}`).click();
   const before = await projectId(page);
   await page.getByTestId(`template-${id}`).click();
-  await expect.poll(() => projectId(page)).not.toBe(before);
+  await left(page, before);
+}
+/** Waits until another picture is open, answering "keep it" if asked. */
+export async function left(page: Page, before: string | null) {
+  const keep = page.getByTestId("keep-keep");
+  await expect(async () => {
+    if (await keep.isVisible()) await keep.click({ timeout: 1000 });
+    expect(await projectId(page)).not.toBe(before);
+  }).toPass({ intervals: [20, 50, 100] });
   await ready(page);
 }
