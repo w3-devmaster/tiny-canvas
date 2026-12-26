@@ -1,5 +1,5 @@
 import type { Language } from "@/storage/types";
-import type { ColoringCategory } from "@/content/types";
+import type { ColoringCategory, TraceCategory } from "@/content/types";
 import type { Orientation, StickerId, ToolId } from "@/engine/types";
 
 export interface Strings {
@@ -10,6 +10,7 @@ export interface Strings {
   tool: Record<ToolId, string>;
   sticker: Record<StickerId, string>;
   category: Record<ColoringCategory, string>;
+  traceCategory: Record<TraceCategory, string>;
   orientation: Record<Orientation, string>;
   chooseShape: string; choosePicture: string; chooseTrace: string;
   clearTitle: string; clearBody: string; clearConfirm: string;
@@ -35,7 +36,8 @@ export const STRINGS: Record<Language, Strings> = {
     colorNames: ["ดำ", "เทา", "เทาอ่อน", "ขาว", "น้ำตาลเข้ม", "น้ำตาล", "เนื้อ", "แดง", "แดงส้ม", "ส้ม", "เหลืองทอง", "เหลือง", "เขียวอ่อน", "เขียว", "เขียวเข้ม", "เขียวน้ำทะเล", "ฟ้าอ่อน", "ฟ้า", "น้ำเงิน", "กรมท่า", "ม่วงอ่อน", "ม่วง", "ชมพูอ่อน", "ชมพู"],
     tool: { pencil: "ดินสอ", marker: "เมจิก", crayon: "สีเทียน", brush: "พู่กัน", fill: "เทสี", eraser: "ยางลบ", sticker: "สติกเกอร์" },
     sticker: { heart: "หัวใจ", star: "ดาว", circle: "วงกลม", flower: "ดอกไม้", cloud: "ก้อนเมฆ", smiley: "หน้ายิ้ม" },
-    category: { animals: "สัตว์", dinosaurs: "ไดโนเสาร์", vehicles: "ยานพาหนะ", nature: "ธรรมชาติ", space: "อวกาศ" },
+    category: { animals: "สัตว์", sea: "ทะเล", dinosaurs: "ไดโนเสาร์", vehicles: "ยานพาหนะ", nature: "ธรรมชาติ", space: "อวกาศ", food: "ของอร่อย", toys: "ของเล่น", people: "ผู้คน", thailand: "เมืองไทย" },
+    traceCategory: { lines: "เส้น", shapes: "รูปร่าง", numbers: "ตัวเลข", thai: "ก ไก่", english: "A B C" },
     orientation: { landscape: "แนวนอน", portrait: "แนวตั้ง", square: "จัตุรัส" },
     chooseShape: "เลือกกระดาษ", choosePicture: "เลือกรูประบายสี", chooseTrace: "เลือกเส้นที่จะลาก",
     clearTitle: "ล้างกระดาษไหม?", clearBody: "สีที่วาดไว้จะหายไป ถ้าเปลี่ยนใจ กดย้อนกลับได้", clearConfirm: "ล้างเลย",
@@ -59,7 +61,8 @@ export const STRINGS: Record<Language, Strings> = {
     colorNames: ["Black", "Gray", "Light gray", "White", "Dark brown", "Brown", "Peach", "Red", "Red orange", "Orange", "Golden yellow", "Yellow", "Light green", "Green", "Dark green", "Teal", "Pale blue", "Sky blue", "Blue", "Navy", "Lavender", "Purple", "Light pink", "Pink"],
     tool: { pencil: "Pencil", marker: "Marker", crayon: "Crayon", brush: "Brush", fill: "Fill", eraser: "Eraser", sticker: "Stickers" },
     sticker: { heart: "Heart", star: "Star", circle: "Circle", flower: "Flower", cloud: "Cloud", smiley: "Smiley" },
-    category: { animals: "Animals", dinosaurs: "Dinosaurs", vehicles: "Vehicles", nature: "Nature", space: "Space" },
+    category: { animals: "Animals", sea: "Sea", dinosaurs: "Dinosaurs", vehicles: "Vehicles", nature: "Nature", space: "Space", food: "Food", toys: "Toys", people: "People", thailand: "Thailand" },
+    traceCategory: { lines: "Lines", shapes: "Shapes", numbers: "Numbers", thai: "ก ข ค", english: "A B C" },
     orientation: { landscape: "Wide", portrait: "Tall", square: "Square" },
     chooseShape: "Pick your paper", choosePicture: "Pick a picture to color", chooseTrace: "Pick a line to trace",
     clearTitle: "Clear the paper?", clearBody: "Your painting will be wiped away. You can bring it back with Undo.", clearConfirm: "Clear it",

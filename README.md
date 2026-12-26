@@ -41,11 +41,11 @@ E2E ทดสอบกับ `out/` จึงต้อง `pnpm build` ก่อ
 |---|---|
 | `src/config` | ชื่อแอป (`app.ts` ที่เดียว), สี, ขนาดเส้น |
 | `src/engine` | เอนจินวาดรูป ไม่ผูกกับ React: input, แปรง, เทสี, สติกเกอร์, undo |
-| `src/content` | เทมเพลตระบายสี 20 ภาพและแบบฝึกลากเส้น 12 แบบ |
+| `src/content` | ภาพระบายสี 120 ภาพ (10 หมวด) และแบบฝึกลากเส้น 112 แบบ (เส้น รูปร่าง ตัวเลข ก–ฮ A–Z) |
 | `src/storage` | IndexedDB, autosave, ค่าที่ตั้งไว้ |
 | `src/pwa`, `scripts/build-sw.mjs` | service worker, การติดตั้ง, การอัปเดต |
 | `src/components` | หน้าจอ และ `studio-controller.ts` ซึ่งดูแลการสลับผลงาน |
-| `scripts/art` | ต้นฉบับภาพระบายสี (`pnpm art` เพื่อสร้างใหม่) |
+| `scripts/art` | ต้นฉบับภาพระบายสี (`pnpm art` เพื่อสร้างใหม่, `node scripts/art/pack.mjs check <หมวด> <โฟลเดอร์>` เพื่อตรวจภาพ) |
 
 การตัดสินใจหลัก
 

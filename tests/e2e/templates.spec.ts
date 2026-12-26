@@ -2,10 +2,12 @@ import { COLORING_TEMPLATES, TRACE_EXERCISES } from "../../src/content";
 import { COLORING_CATEGORIES } from "../../src/content/types";
 import { choose, expect, fingerprint, hex, openApp, openTemplate, pixel, stroke, tap, test } from "./helpers";
 
-for (const category of COLORING_CATEGORIES) {
-  test(`every ${category} template opens, fills inside its lines and refills`, async ({ page }) => {
+const batches = <T,>(items: readonly T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+
+for (const category of COLORING_CATEGORIES) for (const [n, batch] of batches(COLORING_TEMPLATES.filter((x) => x.category === category), 5).entries()) {
+  test(`every ${category} template opens, fills inside its lines and refills (${n + 1})`, async ({ page }) => {
     await openApp(page);
-    for (const { id } of COLORING_TEMPLATES.filter((x) => x.category === category)) {
+    for (const { id } of batch) {
       await openTemplate(page, id);
       const lines = await fingerprint(page);
       await choose(page, "fill", "a8d84e");
@@ -49,10 +51,10 @@ for (const category of COLORING_CATEGORIES) {
   });
 }
 
-test("every trace exercise opens and can be traced over", async ({ page }) => {
+for (const [n, batch] of batches(TRACE_EXERCISES, 14).entries()) test(`every trace exercise opens and can be traced over (${n + 1})`, async ({ page }) => {
   await openApp(page);
   const blank = await fingerprint(page);
-  for (const { id } of TRACE_EXERCISES) {
+  for (const { id } of batch) {
     await openTemplate(page, id);
     const guide = await fingerprint(page);
     expect(guide, id).not.toBe(blank);
@@ -60,6 +62,14 @@ test("every trace exercise opens and can be traced over", async ({ page }) => {
     await stroke(page, [[300, 600], [1300, 600]], 2);
     expect(await fingerprint(page), id).not.toBe(guide);
   }
+});
+
+test("the picker reopens at the category in use", async ({ page }) => {
+  await openApp(page);
+  await openTemplate(page, "trace-number-2");
+  await page.getByTestId("mode-trace").click();
+  await expect(page.getByTestId("category-numbers")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("template-trace-number-2")).toHaveAttribute("aria-current", "true");
 });
 
 test("browsing templates without painting does not fill the gallery", async ({ page }) => {

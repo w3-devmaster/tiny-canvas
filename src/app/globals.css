@@ -133,13 +133,15 @@
   .modal-head h2 { font-size: 1.35rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .chip { min-height: 48px; padding: 4px 18px; border-radius: 16px; border: 3px solid transparent; }
+  /* Phones: one swipeable row, so the pictures stay in view. */
+  @media (max-width: 700px) { .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -18px; padding-inline: 18px; scrollbar-width: none; } }
+  .chip { flex: none; min-height: 48px; padding: 4px 18px; border-radius: 16px; border: 3px solid transparent; }
   .chip[aria-pressed="true"] { border-color: var(--color-ink); font-weight: 700; }
   .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 14px; }
   @media (min-width: 700px) { .card-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } }
   .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; text-align: center; font-weight: 700; }
   .card > svg, .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; background: #fff; border-radius: 14px; border: 2px solid #e6d8bf; overflow: hidden; }
-  .card:active > svg, .card:active .thumb { border-color: var(--color-ink); }
+  .card[aria-current] > svg, .card:active > svg, .card:active .thumb { border-color: var(--color-ink); }
   .thumb img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
   .art-card { min-width: 0; }
   .paper-choice { display: grid; justify-items: center; gap: 4px; padding: 6px 4px 10px; border-radius: 18px; background: #e3f0fb; font-weight: 700; }

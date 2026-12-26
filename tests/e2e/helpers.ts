@@ -1,4 +1,5 @@
 import { expect, test as base, type Page } from "@playwright/test";
+import { getExercise, getTemplate } from "../../src/content";
 
 export type RGBA = [number, number, number, number];
 
@@ -109,7 +110,7 @@ export async function exportPng(page: Page): Promise<{ png: Buffer; name: string
 export async function openTemplate(page: Page, id: string) {
   const coloring = !id.startsWith("trace-");
   await page.getByTestId(coloring ? "mode-coloring" : "mode-trace").click();
-  if (coloring) await page.getByTestId(`category-${id.split("-")[0]}`).click();
+  await page.getByTestId(`category-${getTemplate(id)?.category ?? getExercise(id)!.category}`).click();
   const before = await projectId(page);
   await page.getByTestId(`template-${id}`).click();
   await expect.poll(() => projectId(page)).not.toBe(before);

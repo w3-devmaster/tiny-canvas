@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "art": "node scripts/art/set-a/emit.mjs && node scripts/art/set-b/emit.mjs",
+    "art": "node scripts/art/set-a/emit.mjs && node scripts/art/set-b/emit.mjs && node scripts/art/pack.mjs emit",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e"
   },
   "dependencies": {

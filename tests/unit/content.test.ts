@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import {
   COLORING_CATEGORIES,
   COLORING_TEMPLATES,
+  TRACE_CATEGORIES,
   TRACE_EXERCISES,
   getExercise,
   getLineArt,
@@ -53,11 +55,21 @@ const all = [...COLORING_TEMPLATES, ...TRACE_EXERCISES];
 
 describe("content catalogue", () => {
   it("has enough templates and exercises", () => {
-    expect(COLORING_TEMPLATES.length).toBeGreaterThanOrEqual(15);
-    expect(TRACE_EXERCISES.length).toBeGreaterThanOrEqual(10);
+    expect(COLORING_TEMPLATES.length).toBe(120);
+    expect(TRACE_EXERCISES.length).toBe(112);
     for (const c of COLORING_CATEGORIES) {
       expect(COLORING_TEMPLATES.filter((t) => t.category === c).length, c).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it("puts every item in its category", () => {
+    for (const t of COLORING_TEMPLATES) expect(t.id.startsWith(`${t.category}-`), t.id).toBe(true);
+    for (const c of TRACE_CATEGORIES) expect(TRACE_EXERCISES.filter((e) => e.category === c).length, c).toBeGreaterThanOrEqual(3);
+  });
+
+  it("records the provenance of every item in ASSETS.md", () => {
+    const manifest = readFileSync("ASSETS.md", "utf8");
+    expect(all.filter((t) => !manifest.includes(`\`${t.id}\``)).map((t) => t.id)).toEqual([]);
   });
 
   it("has unique ids", () => {

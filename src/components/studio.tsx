@@ -242,8 +242,8 @@ export default function Studio() {
           onRemove={(id) => controller.remove(id, blankPage(t, language))} />
       )}
       {dialog === "paper" && <PaperPicker t={t} onClose={close} onPick={(o) => { close(); void controller.create(blankPage(t, language, o)); }} />}
-      {dialog === "coloring" && <ColoringPicker t={t} language={language} onClose={close} onPick={openTemplate("coloring")} />}
-      {dialog === "trace" && <TracePicker t={t} language={language} onClose={close} onPick={openTemplate("trace")} />}
+      {dialog === "coloring" && <ColoringPicker t={t} language={language} currentId={project?.templateId} onClose={close} onPick={openTemplate("coloring")} />}
+      {dialog === "trace" && <TracePicker t={t} language={language} currentId={project?.templateId} onClose={close} onPick={openTemplate("trace")} />}
       {dialog === "export" && <ExportDialog t={t} controller={controller} name={project?.name ?? APP.name} onClose={close} />}
       {dialog === "clear" && (
         <Confirm danger title={t.clearTitle} body={t.clearBody} confirm={t.clearConfirm} cancel={t.cancel} closeLabel={t.close} testId="clear-dialog"
