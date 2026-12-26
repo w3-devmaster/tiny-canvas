@@ -5,6 +5,7 @@ export const ADULT_ART_VERSION = "1";
 
 export const ADULT_TEMPLATES: readonly AdultTemplate[] = [
   { id: "wildlife-lion", category: "wildlife", orientation: "portrait", name: { th: "สิงโต", en: "Lion" }, version: "ded80273" },
+  { id: "wildlife-tiger", category: "wildlife", orientation: "portrait", name: { th: "เสือโคร่ง", en: "Tiger" }, version: "951f868f" },
   { id: "waterfalls-jungle", category: "waterfalls", orientation: "portrait", name: { th: "น้ำตกกลางป่า", en: "Jungle waterfall" }, version: "9629de92" },
   { id: "ocean-turtle", category: "ocean", orientation: "landscape", name: { th: "เต่าทะเลกับปะการัง", en: "Sea turtle and coral" }, version: "4111b71f" },
 ];

@@ -370,5 +370,6 @@ The layered sources of the colouring pages are in `scripts/art`; `pnpm art` rege
 Generated with Canva AI (Magic Media) from prompts written for this project, in the site owner's Canva account, enlarged there, then traced to vectors by `pnpm art:adopt <folder>` (`scripts/art/trace.mjs`). Used under Canva's AI Product Terms, which ask that viewers are told that the pictures are AI-generated.
 
 - `wildlife-lion`
+- `wildlife-tiger`
 - `waterfalls-jungle`
 - `ocean-turtle`
