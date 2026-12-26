@@ -45,6 +45,10 @@ pnpm deploy:pages
 
 คำสั่งนี้ build ลง `out-pages/` แล้ว push ทับ branch `gh-pages` ทดสอบเว็บจริงได้ด้วย `E2E_URL=https://w3-devmaster.github.io/tiny-canvas/ pnpm test:e2e`
 
+### รูปและข้อความตอนแชร์ลิงก์
+
+ข้อความและที่อยู่เว็บอยู่ใน `src/config/app.ts` (`url`, `share`) รูปปก `public/og.png` สร้างใหม่ด้วย `node scripts/generate-og.mjs` ถ้าย้ายโดเมนต้องแก้ `url` ด้วย หลัง deploy ให้กด Scrape Again ที่ https://developers.facebook.com/tools/debug/ เพื่อล้างแคชของ Facebook
+
 ## โครงสร้าง
 
 | ที่อยู่ | หน้าที่ |

@@ -343,6 +343,10 @@ Origin: original SVG drawing of a smiling crayon in `scripts/generate-icons.mjs`
 | `public/icons/maskable-512.png` |
 | `public/icons/apple-touch-icon.png` |
 
+## Link preview picture
+
+Origin: `public/og.png`, composed by `scripts/generate-og.mjs` from this project's own coloring pages and icon.
+
 ## Third-party interface icons
 
 | Package | Use | Licence |
